@@ -1,0 +1,860 @@
+import os
+import sys
+import datetime
+import shutil
+import uuid
+from typing import List, Optional
+from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+import bcrypt
+import jwt
+
+# Configuración de Rutas para importación de módulos
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from core.database_manager import DatabaseManager
+from apps.inventarios.inventory_logic import InventoryLogic
+from apps.inventarios.inventory_adjustment_logic import InventoryAdjustmentLogic
+from apps.ventas.sales_logic import SalesLogic
+from apps.compras.supplier_logic import SupplierLogic
+from apps.compras.purchase_order_logic import PurchaseOrderLogic
+from apps.usuarios.user_logic import UserLogic
+
+app = FastAPI(
+    title="JFStore API",
+    description="API Backend para el Punto de Venta y Gestión de Inventarios de la Zapatería con Cartera, Roles y Seguridad",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Inicializar Base de Datos e Inyectar Esquema
+db_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "database")
+db_path = os.path.join(db_dir, "apishoes.db")
+schema_path = os.path.join(db_dir, "schema_v1.sql")
+
+if not os.path.exists(db_dir):
+    os.makedirs(db_dir)
+
+db = DatabaseManager(db_path)
+db.initialize_schema(schema_path)
+
+# Instanciar Lógica de Negocio
+inv_logic = InventoryLogic(db)
+adj_logic = InventoryAdjustmentLogic(db)
+sales_logic = SalesLogic(db)
+supplier_logic = SupplierLogic(db)
+po_logic = PurchaseOrderLogic(db)
+user_logic = UserLogic(db)
+
+# =====================================================================
+# CONFIGURACIÓN DE SEGURIDAD (JWT y Hashing)
+# =====================================================================
+SECRET_KEY = "APISHOES_SECRET_JWT_KEY_2026"
+ALGORITHM = "HS256"
+
+def hash_password(password: str) -> str:
+    # bcrypt requiere bytes para hashear
+    password_bytes = password.encode('utf-8')
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(password_bytes, salt)
+    return hashed.decode('utf-8')
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if hashed_password.startswith("$2b$") or hashed_password.startswith("$2a$"):
+        try:
+            return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
+        except Exception:
+            return False
+    # Soporte para contraseñas de demostración en texto plano
+    return plain_password == hashed_password
+
+# =====================================================================
+# DEPENDENCIAS DE AUTENTICACIÓN
+# =====================================================================
+def get_current_user_from_token(authorization: Optional[str] = Header(None)):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Token de autorización faltante.")
+    
+    try:
+        token = authorization.split(" ")[1] # Bearer <token>
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except Exception:
+        raise HTTPException(status_code=401, detail="Token inválido o expirado.")
+
+def require_admin(user: dict = Depends(get_current_user_from_token)):
+    if user.get("rol") != "ADMIN":
+        raise HTTPException(status_code=403, detail="Acceso denegado. Se requieren privilegios de Administrador.")
+    return user
+
+# =====================================================================
+# MODELOS PYDANTIC PARA VALIDACIÓN
+# =====================================================================
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+    nombre: str
+    rol: str # ADMIN, OPERADOR, AUDITOR
+
+class ItemCreate(BaseModel):
+    sku: Optional[str] = "[AUTO-GENERADO]"
+    referencia: str
+    nombre: str
+    descripcion: Optional[str] = None
+    color: str  # ext_1 en la base de datos
+    talla: str  # ext_2 en la base de datos
+    linea: Optional[str] = "ZAPATOS"
+    sub_linea: Optional[str] = "GENERAL"
+    id_categoria: Optional[int] = 1
+    id_unidad: Optional[int] = 1
+    porcentaje_iva: Optional[float] = 19.0
+    precio_venta: float
+    costo_promedio: Optional[float] = 0.0
+    punto_reorden: Optional[int] = 5
+    imagen: Optional[str] = "/uploads/default_shoe.png"
+
+class UserUpdate(BaseModel):
+    username: str
+    nombre: str
+    rol: str
+    activo: bool
+    password: Optional[str] = None
+
+class AdjustmentItem(BaseModel):
+    id_producto: int
+    cantidad: float
+    costo_unitario: float
+
+class AdjustmentCreate(BaseModel):
+    motivo: str
+    tipo_movimiento: str # ENTRADA or SALIDA
+    id_bodega: int = 1
+    observaciones: Optional[str] = ""
+    items: List[AdjustmentItem]
+
+class PurchaseOrderItem(BaseModel):
+    id_producto: int
+    cantidad: float
+    precio_unitario: float
+    porcentaje_iva: Optional[float] = 19.0
+
+class PurchaseOrderCreate(BaseModel):
+    id_proveedor: int
+    fecha_entrega: Optional[str] = None
+    observaciones: Optional[str] = ""
+    condicion_pago: Optional[str] = "Contado"
+    items: List[PurchaseOrderItem]
+
+class StockEntryItem(BaseModel):
+    id_producto: int
+    cantidad_recibida: float
+    precio_entrada: float
+
+class StockEntryCreate(BaseModel):
+    id_orden_compra: Optional[int] = None
+    numero_factura_prov: str
+    observaciones: Optional[str] = ""
+    items: List[StockEntryItem]
+
+class SaleItem(BaseModel):
+    id_producto: int
+    cantidad: float
+    precio_venta_unitario: float
+    porcentaje_iva: Optional[float] = 19.0
+    id_bodega: Optional[int] = 1
+    color: Optional[str] = None
+    talla: Optional[str] = None
+
+class SaleCreate(BaseModel):
+    id_cliente: int = 1
+    id_usuario_vende: int = 1
+    medio_pago: str = "EFECTIVO" # EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, PARCIAL
+    abono_inicial: Optional[float] = 0.0
+    items: List[SaleItem]
+    observaciones: Optional[str] = None
+
+class CustomerCreate(BaseModel):
+    nit: str
+    nombre: str
+    telefono: Optional[str] = ""
+    email: Optional[str] = ""
+    direccion: Optional[str] = ""
+    ciudad: Optional[str] = "BOGOTA"
+
+class SupplierCreate(BaseModel):
+    nit: str
+    razon_social: str
+    telefono: Optional[str] = ""
+    email: Optional[str] = ""
+    direccion: Optional[str] = ""
+    ciudad: Optional[str] = "BOGOTA"
+    lead_time_dias: Optional[int] = 0
+
+# =====================================================================
+# ENDPOINTS
+# =====================================================================
+
+@app.get("/api/status", tags=["General"])
+def root():
+    return {
+        "app": "APIShoes Backend",
+        "status": "online",
+        "version": "1.0.0"
+    }
+
+# --- AUTENTICACIÓN ---
+
+@app.post("/auth/login", tags=["Autenticación"])
+def login(credentials: UserLogin):
+    """Autentica un usuario y genera un Token JWT. Encripta contraseñas en texto plano al primer login."""
+    # Consultar usuario directamente en la base
+    user = db.fetch_one(
+        "SELECT id, username, password, nombre, rol, activo FROM usuarios WHERE username = ?",
+        (credentials.username.upper(),)
+    )
+    
+    if not user:
+        raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos.")
+    
+    if not user["activo"]:
+        raise HTTPException(status_code=403, detail="El usuario se encuentra inactivo.")
+        
+    if not verify_password(credentials.password, user["password"]):
+        raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos.")
+        
+    # Si la contraseña estaba en texto plano, la encriptamos en la base de datos de inmediato
+    if not (user["password"].startswith("$2b$") or user["password"].startswith("$2a$")):
+        hashed = hash_password(credentials.password)
+        db.execute_query(
+            "UPDATE usuarios SET password = ? WHERE id = ?",
+            (hashed, user["id"])
+        )
+        print(f"Contraseña migrada de forma segura a Bcrypt para: {user['username']}")
+
+    # Generar Token JWT
+    payload = {
+        "id": user["id"],
+        "username": user["username"],
+        "nombre": user["nombre"],
+        "rol": user["rol"],
+        "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=8)
+    }
+    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "nombre": user["nombre"],
+            "rol": user["rol"]
+        }
+    }
+
+@app.post("/auth/register", tags=["Autenticación"])
+def registrar_usuario(new_user: UserCreate, current_user: dict = Depends(require_admin)):
+    """Permite al administrador registrar un nuevo usuario con contraseña cifrada."""
+    hashed_pwd = hash_password(new_user.password)
+    
+    ok, msg = user_logic.crear_usuario(
+        username=new_user.username.upper(),
+        password=hashed_pwd,
+        nombre=new_user.nombre.upper(),
+        rol=new_user.rol.upper()
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+# --- INVENTARIO ---
+
+@app.get("/productos", tags=["Inventario"])
+def obtener_productos():
+    """Obtiene el listado completo de zapatos."""
+    try:
+        prods = inv_logic.obtener_lista_productos()
+        # Mapeo de ext_1 y ext_2 a color y talla
+        formatted = []
+        for r in prods:
+            formatted.append({
+                "id": r[0],
+                "sku": r[1],
+                "referencia": r[2],
+                "nombre": r[3],
+                "linea": r[4],
+                "color": r[5],
+                "talla": r[6],
+                "precio_venta": r[7],
+                "porcentaje_iva": r[8],
+                "sub_linea": r[11] if len(r) > 11 else "GENERAL",
+                "imagen": r[12] if len(r) > 12 else "/uploads/default_shoe.png",
+                "stock_actual": 0 # Se calcula abajo
+            })
+            
+        # Cruzar existencias
+        existencias = db.fetch_all("SELECT id_producto, cantidad FROM existencias WHERE id_bodega = 1")
+        stock_map = {e["id_producto"]: e["cantidad"] for e in existencias}
+        
+        for p in formatted:
+            p["stock_actual"] = int(stock_map.get(p["id"], 0))
+            
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/productos", tags=["Inventario"])
+def crear_producto(item: ItemCreate):
+    """Crea un nuevo zapato y le inicializa stock en Bodega Principal si tiene costo > 0."""
+    try:
+        # Generación automática de SKU
+        generated_sku = item.sku.strip() if item.sku else ""
+        if not generated_sku or generated_sku.upper() == "[AUTO-GENERADO]":
+            next_id = inv_logic.obtener_siguiente_id()
+            generated_sku = f"JFS-{next_id:06d}"
+
+        ok, msg = inv_logic.registrar_producto(
+            sku=generated_sku,
+            referencia=item.referencia,
+            nombre=item.nombre.upper(),
+            descripcion=item.descripcion.upper() if item.descripcion else "",
+            ext_1=item.color.upper(),
+            ext_2=item.talla,
+            linea=item.linea.upper(),
+            sub_linea=item.sub_linea.upper(),
+            id_categoria=item.id_categoria,
+            id_unidad=item.id_unidad,
+            precio_venta=item.precio_venta,
+            punto_reorden=item.punto_reorden,
+            porcentaje_iva=item.porcentaje_iva,
+            id_usuario=1,
+            imagen=item.imagen or "/uploads/default_shoe.png"
+        )
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+            
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/productos/upload-image", tags=["Inventario"])
+def subir_imagen_producto(file: UploadFile = File(...)):
+    """Guarda una imagen en la carpeta uploads y retorna su ruta relativa."""
+    try:
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in ['.png', '.jpg', '.jpeg', '.gif', '.webp']:
+            raise HTTPException(status_code=400, detail="Formato de archivo no admitido (solo png, jpg, jpeg, gif, webp).")
+            
+        filename = f"shoe_{uuid.uuid4().hex}{ext}"
+        uploads_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "uploads")
+        if not os.path.exists(uploads_dir):
+            os.makedirs(uploads_dir)
+            
+        dest_path = os.path.join(uploads_dir, filename)
+        with open(dest_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+            
+        return {"url": f"/uploads/{filename}"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error al subir imagen: {str(e)}")
+
+@app.delete("/productos/{id}", tags=["Inventario"])
+def desactivar_producto(id: int, current_user: dict = Depends(require_admin)):
+    """Desactiva un producto del inventario."""
+    res = db.execute_query("UPDATE productos SET activo = 0 WHERE id = ?", (id,))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo desactivar el producto.")
+    return {"success": True, "message": "Producto desactivado correctamente."}
+
+# --- VENTAS POS ---
+
+@app.post("/ventas", tags=["Ventas POS"])
+def registrar_venta(venta: SaleCreate):
+    """Procesa una venta POS. Soporta pagos de contado, crédito total, o pagos parciales con cartera."""
+    try:
+        # 1. Asegurar turno de caja abierto
+        turno = sales_logic.obtener_turno_activo(id_usuario=venta.id_usuario_vende)
+        if not turno:
+            ok_caja, msg_caja = sales_logic.abrir_turno_caja(id_usuario=venta.id_usuario_vende, monto_apertura=100000.00)
+            if not ok_caja:
+                raise HTTPException(status_code=400, detail=f"No se pudo abrir turno de caja: {msg_caja}")
+
+        # 2. Formatear items a tuplas requeridas por sales_logic: (id_p, cant, precio, ext_1, ext_2)
+        items_tuplas = []
+        for it in venta.items:
+            items_tuplas.append((
+                it.id_producto,
+                it.cantidad,
+                it.precio_venta_unitario,
+                it.color or "",
+                it.talla or ""
+            ))
+            
+        # 3. Determinar método de pago contable real
+        # Si es parcial, se causa primero como crédito total y luego se registra el abono inmediatamente
+        medio_pago_efectivo = venta.medio_pago
+        if venta.medio_pago == 'PARCIAL':
+            medio_pago_efectivo = 'CREDITO'
+
+        ok, msg = sales_logic.procesar_venta(
+            id_cliente=venta.id_cliente,
+            id_usuario=venta.id_usuario_vende,
+            items=items_tuplas,
+            medio_pago=medio_pago_efectivo,
+            observaciones=venta.observaciones or "VENTA POS WEB",
+            num_bolsas=0,
+            id_sucursal=1
+        )
+        
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+            
+        # 4. Si fue un pago PARCIAL y tiene abono inicial, procesar abono inmediatamente
+        if venta.medio_pago == 'PARCIAL' and venta.abono_inicial > 0:
+            # El abono amortizará automáticamente la factura que acabamos de crear (FIFO)
+            ok_abono, msg_abono = sales_logic.registrar_abono_cliente(
+                id_cliente=venta.id_cliente,
+                monto=venta.abono_inicial,
+                medio_pago='EFECTIVO', # Se asume abono inicial en efectivo en caja
+                id_usuario=venta.id_usuario_vende
+            )
+            if not ok_abono:
+                print(f"Error al registrar abono parcial de la venta: {msg_abono}")
+                
+        return {"success": True, "message": msg}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/ventas", tags=["Ventas POS"])
+def obtener_ventas():
+    """Obtiene el historial de ventas recientes en la zapatería."""
+    try:
+        raw_ventas = sales_logic.obtener_ventas_recientes()
+        formatted = []
+        for r in raw_ventas:
+            formatted.append({
+                "id": r[0],
+                "cliente": r[1],
+                "fecha": r[2],
+                "total": r[3],
+                "medio_pago": r[4],
+                "estado": r[5],
+                "prefijo": r[6],
+                "numero": r[7],
+                "estado_dian": r[8],
+                "cufe": r[9],
+                "asesor": r[10] if len(r) > 10 else "ADMIN"
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# --- CLIENTES ---
+
+@app.get("/clientes", tags=["Clientes"])
+def obtener_clientes():
+    """Obtiene la lista de clientes registrados."""
+    try:
+        raw_c = sales_logic.obtener_clientes(activo=True)
+        formatted = []
+        for r in raw_c:
+            formatted.append({
+                "id": r[0],
+                "nit": r[1],
+                "nombre": r[2],
+                "ciudad": r[3]
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/clientes", tags=["Clientes"])
+def registrar_cliente(cli: CustomerCreate):
+    """Registra un nuevo cliente en el sistema."""
+    ok, msg = sales_logic.registrar_cliente(
+        nit=cli.nit,
+        nombre=cli.nombre.upper(),
+        telefono=cli.telefono,
+        email=cli.email,
+        direccion=cli.direccion.upper(),
+        ciudad=cli.ciudad.upper()
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.delete("/clientes/{id}", tags=["Clientes"])
+def desactivar_cliente(id: int, current_user: dict = Depends(require_admin)):
+    """Desactiva un cliente."""
+    if id == 1:
+        raise HTTPException(status_code=400, detail="No se puede desactivar el Consumidor Final.")
+    res = db.execute_query("UPDATE clientes SET activo = 0 WHERE id = ?", (id,))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo desactivar el cliente.")
+    return {"success": True, "message": "Cliente desactivado correctamente."}
+
+# --- PROVEEDORES ---
+
+@app.get("/proveedores", tags=["Proveedores"])
+def obtener_proveedores():
+    """Obtiene la lista de proveedores registrados."""
+    try:
+        raw = supplier_logic.obtener_proveedores()
+        formatted = []
+        for r in raw:
+            formatted.append({
+                "id":                    r[0],
+                "nit":                   r[1],
+                "razon_social":          r[2],
+                "telefono":              r[3],
+                "ciudad":                r[4],
+                "lead_time_dias":        r[5],
+                "porcentaje_retefuente": r[6],
+                "porcentaje_reteiva":    r[7],
+                "porcentaje_reteica":    r[8],
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
+@app.post("/proveedores", tags=["Proveedores"])
+def registrar_proveedor(prov: SupplierCreate):
+    """Registra un nuevo proveedor en el sistema."""
+    ok, msg = supplier_logic.registrar_proveedor(
+        nit=prov.nit,
+        razon_social=prov.razon_social.upper(),
+        nombre_comercial=prov.razon_social.upper(),
+        telefono=prov.telefono,
+        email=prov.email,
+        direccion=prov.direccion.upper(),
+        ciudad=prov.ciudad.upper(),
+        lead_time=prov.lead_time_dias
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.delete("/proveedores/{id}", tags=["Proveedores"])
+def desactivar_proveedor(id: int, current_user: dict = Depends(require_admin)):
+    """Desactiva un proveedor."""
+    res = db.execute_query("UPDATE proveedores SET activo = 0 WHERE id = ?", (id,))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo desactivar el proveedor.")
+    return {"success": True, "message": "Proveedor desactivado correctamente."}
+
+# --- REPORTES ---
+
+@app.get("/reportes/dashboard", tags=["Reportes"])
+def dashboard_reportes():
+    """Genera consolidados de ventas de hoy, stock de zapatos y facturas emitidas."""
+    try:
+        fecha_hoy = datetime.date.today().strftime("%Y-%m-%d")
+        
+        # 1. Ventas de hoy
+        ventas_hoy = db.fetch_one(
+            "SELECT SUM(total_neto) as total FROM ventas WHERE DATE(fecha_venta) = ? AND estado = 'FINALIZADA'",
+            (fecha_hoy,)
+        )
+        total_ventas = float(ventas_hoy["total"] or 0.0) if ventas_hoy else 0.0
+        
+        # 2. Total de pares en stock
+        stock = db.fetch_one("SELECT SUM(cantidad) as total FROM existencias WHERE id_bodega = 1")
+        total_stock = int(stock["total"] or 0) if stock else 0
+        
+        # 3. Transacciones emitidas hoy
+        tx = db.fetch_one("SELECT COUNT(*) as total FROM ventas WHERE DATE(fecha_venta) = ?", (fecha_hoy,))
+        total_tx = int(tx["total"] or 0) if tx else 0
+        
+        return {
+            "ventas_hoy": total_ventas,
+            "stock_pares": total_stock,
+            "transacciones_hoy": total_tx
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/reportes/asesores", tags=["Reportes"])
+def reportes_asesores(current_user: dict = Depends(require_admin)):
+    """Retorna ventas consolidadas por cajero/asesor."""
+    try:
+        query = """
+        SELECT u.nombre AS asesor, COUNT(v.id) AS transacciones, COALESCE(SUM(v.total_neto), 0.0) AS total_ventas
+        FROM ventas v
+        JOIN usuarios u ON v.id_usuario_vende = u.id
+        WHERE v.estado = 'FINALIZADA'
+        GROUP BY u.id, u.nombre
+        ORDER BY total_ventas DESC
+        """
+        return db.fetch_all(query)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# --- USUARIOS ADMIN ---
+
+@app.get("/usuarios", tags=["Usuarios Admin"])
+def obtener_usuarios(current_user: dict = Depends(require_admin)):
+    """Retorna el listado completo de usuarios."""
+    try:
+        return user_logic.obtener_usuarios()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/usuarios", tags=["Usuarios Admin"])
+def crear_usuario(new_user: UserCreate, current_user: dict = Depends(require_admin)):
+    """Permite registrar un nuevo usuario con perfil y contraseña encriptada."""
+    hashed_pwd = hash_password(new_user.password)
+    ok, msg = user_logic.crear_usuario(
+        username=new_user.username.upper(),
+        password=hashed_pwd,
+        nombre=new_user.nombre.upper(),
+        rol=new_user.rol.upper()
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.put("/usuarios/{id}", tags=["Usuarios Admin"])
+def actualizar_usuario(id: int, user_data: UserUpdate, current_user: dict = Depends(require_admin)):
+    """Actualiza datos, rol y estado activo de un usuario."""
+    pwd = user_data.password
+    if pwd and pwd.strip() != "":
+        pwd = hash_password(pwd.strip())
+    else:
+        pwd = None
+    ok, msg = user_logic.actualizar_usuario(
+        id_usuario=id,
+        username=user_data.username.upper(),
+        password_opt=pwd,
+        nombre=user_data.nombre.upper(),
+        rol=user_data.rol.upper(),
+        activo=user_data.activo
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.delete("/usuarios/{id}", tags=["Usuarios Admin"])
+def desactivar_usuario(id: int, current_user: dict = Depends(require_admin)):
+    """Desactiva un usuario lógicamente."""
+    if id == 1:
+        raise HTTPException(status_code=400, detail="No se puede desactivar el usuario administrador principal.")
+    ok, msg = user_logic.cambiar_estado_activo(id, False)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+# --- AJUSTES DE INVENTARIO ---
+
+@app.get("/inventario/ajustes", tags=["Inventario Ajustes"])
+def obtener_ajustes(current_user: dict = Depends(require_admin)):
+    """Obtiene la lista de ajustes de inventario registrados."""
+    try:
+        return adj_logic.obtener_ajustes()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/inventario/ajustes", tags=["Inventario Ajustes"])
+def registrar_ajuste(adj: AdjustmentCreate, current_user: dict = Depends(require_admin)):
+    """Crea un ajuste de inventario manual e impacta stock, Kardex y PUC."""
+    try:
+        items_tuples = [(it.id_producto, it.cantidad, it.costo_unitario) for it in adj.items]
+        ok, msg = adj_logic.registrar_ajuste(
+            motivo=adj.motivo,
+            tipo_movimiento=adj.tipo_movimiento,
+            id_bodega=adj.id_bodega,
+            id_usuario=current_user["id"],
+            items=items_tuples,
+            observaciones=adj.observaciones
+        )
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# --- COMPRAS Y RECEPCIONES ---
+
+@app.get("/compras/ordenes", tags=["Compras"])
+def obtener_ordenes(current_user: dict = Depends(require_admin)):
+    """Lista las órdenes de compra."""
+    try:
+        raw_orders = po_logic.obtener_ordenes()
+        formatted = []
+        for r in raw_orders:
+            formatted.append({
+                "id": r[0],
+                "proveedor": r[1],
+                "fecha_orden": r[2],
+                "fecha_entrega": r[3],
+                "total_neto": r[4],
+                "estado": r[5]
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/compras/ordenes/{id}", tags=["Compras"])
+def obtener_detalle_orden(id: int, current_user: dict = Depends(require_admin)):
+    """Obtiene el detalle y cabecera de una orden de compra."""
+    try:
+        header, items = po_logic.obtener_detalle_orden(id)
+        if not header:
+            raise HTTPException(status_code=404, detail="Orden de compra no encontrada.")
+        formatted_items = []
+        for it in items:
+            formatted_items.append({
+                "cantidad": it[0],
+                "sku": it[1],
+                "nombre": it[2],
+                "precio_unitario": it[3],
+                "total_linea": it[4],
+                "porcentaje_iva": it[5],
+                "valor_iva": it[6]
+            })
+        return {"header": header, "items": formatted_items}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/compras/ordenes", tags=["Compras"])
+def crear_orden_compra(po: PurchaseOrderCreate, current_user: dict = Depends(require_admin)):
+    """Registra una nueva orden de compra."""
+    try:
+        items_tuples = [
+            (it.id_producto, it.cantidad, it.precio_unitario, "GENERAL", "38", it.porcentaje_iva, 0.0)
+            for it in po.items
+        ]
+        ok, msg = po_logic.crear_orden_compra(
+            id_proveedor=po.id_proveedor,
+            items=items_tuples,
+            fecha_entrega=po.fecha_entrega,
+            observaciones=po.observaciones,
+            id_usuario=current_user["id"],
+            condicion_pago=po.condicion_pago
+        )
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/compras/ordenes/{id}/aprobar", tags=["Compras"])
+def aprobar_orden_compra(id: int, current_user: dict = Depends(require_admin)):
+    """Aprueba una orden de compra."""
+    try:
+        ok, msg = po_logic.aprobar_orden_compra(id, current_user["id"])
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/compras/ordenes/{id}/anular", tags=["Compras"])
+def anular_orden_compra(id: int, current_user: dict = Depends(require_admin)):
+    """Anula una orden de compra."""
+    try:
+        ok, msg = po_logic.anular_orden_compra(id, current_user["id"])
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/compras/entradas", tags=["Compras"])
+def registrar_entrada(entry: StockEntryCreate, current_user: dict = Depends(require_admin)):
+    """Registra una entrada de almacén, incrementa stock físico y registra en Kardex."""
+    try:
+        # 1. Calcular totales
+        tot_bruto = 0.0
+        tot_iva = 0.0
+        for it in entry.items:
+            prod = db.fetch_one("SELECT porcentaje_iva FROM productos WHERE id = ?", (it.id_producto,))
+            iva_p = float(prod["porcentaje_iva"]) if prod else 19.0
+            item_total = it.cantidad_recibida * it.precio_entrada
+            item_iva = item_total * (iva_p / 100.0)
+            tot_bruto += item_total
+            tot_iva += item_iva
+        tot_neto = tot_bruto + tot_iva
+
+        conn = db.connect()
+        cursor = conn.cursor()
+        try:
+            # 2. Insertar cabecera entradas_almacen
+            cursor.execute("""
+                INSERT INTO entradas_almacen (id_orden_compra, id_usuario_recibe, numero_factura_prov, total_bruto, total_iva, total_neto, observaciones)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (entry.id_orden_compra, current_user["id"], entry.numero_factura_prov, tot_bruto, tot_iva, tot_neto, entry.observaciones))
+            id_entrada = cursor.lastrowid
+
+            # 3. Insertar detalles e incrementar stock
+            for it in entry.items:
+                tot_linea = it.cantidad_recibida * it.precio_entrada
+                cursor.execute("""
+                    INSERT INTO entradas_almacen_detalle (id_entrada, id_producto, cantidad_recibida, precio_entrada, total_linea)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (id_entrada, it.id_producto, it.cantidad_recibida, it.precio_entrada, tot_linea))
+
+                # Llamar a registrar_movimiento para actualizar existencias y kardex
+                ok_mov, msg_mov = inv_logic.registrar_movimiento(
+                    id_producto=it.id_producto,
+                    id_bodega=1,
+                    tipo="ENTRADA",
+                    cantidad=it.cantidad_recibida,
+                    costo_unitario=it.precio_entrada,
+                    documento_ref=f"ENT-{id_entrada}",
+                    observaciones=f"Entrada Almacén. Factura {entry.numero_factura_prov}",
+                    cursor=cursor
+                )
+                if not ok_mov:
+                    raise Exception(f"Error al registrar movimiento: {msg_mov}")
+
+            # 4. Si hay id_orden_compra, cambiar su estado a RECIBIDA
+            if entry.id_orden_compra:
+                cursor.execute("UPDATE ordenes_compra SET estado = 'RECIBIDA' WHERE id = ?", (entry.id_orden_compra,))
+
+            conn.commit()
+            return {"success": True, "message": f"Entrada ENT-{id_entrada} registrada correctamente."}
+        except Exception as inner_e:
+            conn.rollback()
+            raise inner_e
+        finally:
+            conn.close()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/compras/entradas", tags=["Compras"])
+def obtener_entradas(current_user: dict = Depends(require_admin)):
+    """Obtiene la lista de entradas de almacén registradas."""
+    try:
+        query = """
+        SELECT e.id, e.id_orden_compra, e.fecha_entrada, e.numero_factura_prov, e.total_neto, u.nombre AS usuario_recibe
+        FROM entradas_almacen e
+        JOIN usuarios u ON e.id_usuario_recibe = u.id
+        ORDER BY e.id DESC
+        """
+        return db.fetch_all(query)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# Servir archivos estáticos del frontend en la raíz
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=False)
