@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JFStore - POS & Control de Inventarios</title>
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome para Iconos Premium -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Estilos Premium Personalizados -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- BARRA LATERAL (SIDEBAR DE NAVEGACIÓN) -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-shoe-prints logo-icon"></i>
+                <div class="brand-text">
+                    <h1>JFStore</h1>
+                    <span>ZAPATERÍA ERP LITE</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-tab="pos">
+                    <i class="fa-solid fa-cash-register"></i>
+                    <span>Punto de Venta POS</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="inventario">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                    <span>Inventario de Zapatos</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="clientes">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Clientes</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="proveedores">
+                    <i class="fa-solid fa-truck-ramp-box"></i>
+                    <span>Proveedores</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="ajustes">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Ajustes Stock</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="compras">
+                    <i class="fa-solid fa-cart-flatbed"></i>
+                    <span>Órdenes & Entradas</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="usuarios">
+                    <i class="fa-solid fa-user-gear"></i>
+                    <span>Asesores & Acceso</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="reportes">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Cuadre & Reportes</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar"><i class="fa-solid fa-user-tie"></i></div>
+                    <div class="user-info">
+                        <span class="user-name" id="profile-user-name">VENDEDOR CAJA 1</span>
+                        <span class="user-role" id="profile-user-role">Administrador</span>
+                    </div>
+                    <button id="btn-logout" title="Cerrar Sesión" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; margin-left: auto; transition: var(--transition-fast);"><i class="fa-solid fa-right-from-bracket"></i></button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="main-content">
+            <!-- Barra Superior de Estado -->
+            <header class="top-header">
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="global-search" placeholder="Buscar por SKU, referencia o nombre...">
+                </div>
+                <div class="header-status">
+                    <div class="status-indicator online">
+                        <span class="dot"></span>
+                        <span id="api-status-text">Conectado a la API</span>
+                    </div>
+                    <div class="header-date" id="current-date">Sábado, 21 de Junio</div>
+                </div>
+            </header>
+
+            <!-- CONTENEDORES DE PESTAÑAS (TABS) -->
+            <div class="tab-content-container">
+                
+                <!-- PESTAÑA: POS (PUNTO DE VENTA) -->
+                <section id="tab-pos" class="tab-pane active">
+                    <div class="pos-grid">
+                        <!-- Panel Izquierdo: Catálogo de Zapatos -->
+                        <div class="pos-catalog">
+                            <div class="filter-bar">
+                                <button class="filter-btn active" data-filter="all">Todos</button>
+                                <button class="filter-btn" data-filter="HOMBRE">Hombre</button>
+                                <button class="filter-btn" data-filter="MUJER">Mujer</button>
+                                <button class="filter-btn" data-filter="NIÑO">Niño</button>
+                                <button class="filter-btn" data-filter="NIÑA">Niña</button>
+                            </div>
+                            
+                            <div class="products-grid" id="pos-products-list">
+                                <!-- Zapatos cargados dinámicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Panel Derecho: Carrito de Compras / Factura -->
+                        <div class="pos-cart">
+                            <div class="cart-header">
+                                <h2>Detalle de la Venta</h2>
+                                <button class="clear-cart-btn" id="btn-clear-cart"><i class="fa-solid fa-trash-can"></i> Limpiar</button>
+                            </div>
+
+                            <div class="customer-selector">
+                                <i class="fa-solid fa-user-tag"></i>
+                                <select id="cart-customer">
+                                    <option value="1">CONSUMIDOR FINAL - NIT 222222222222</option>
+                                </select>
+                            </div>
+
+                            <!-- Listado de ítems en el carrito -->
+                            <div class="cart-items" id="cart-items-list">
+                                <div class="empty-cart-message">
+                                    <i class="fa-solid fa-cart-shopping"></i>
+                                    <p>El carrito de compras está vacío</p>
+                                    <span>Selecciona zapatos del catálogo o escanea un código de barras</span>
+                                </div>
+                            </div>
+
+                            <!-- Totales de la Factura -->
+                            <div class="cart-summary">
+                                <div class="summary-row">
+                                    <span>Subtotal Bruto</span>
+                                    <span id="cart-subtotal">$ 0.00</span>
+                                </div>
+                                <div class="summary-row">
+                                    <span>IVA (19%)</span>
+                                    <span id="cart-iva">$ 0.00</span>
+                                </div>
+                                <div class="summary-row total">
+                                    <span>TOTAL A PAGAR</span>
+                                    <span id="cart-total">$ 0.00</span>
+                                </div>
+                            </div>
+
+                            <div class="cart-actions">
+                                <button class="checkout-btn" id="btn-checkout" disabled>
+                                    <i class="fa-solid fa-cash-register"></i> PROCESAR PAGO (F10)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: INVENTARIO DE ZAPATOS -->
+                <section id="tab-inventario" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Maestro de Zapatos y Stock</h2>
+                        <button class="action-btn-primary" id="btn-add-shoe">
+                            <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
+                        </button>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Referencia</th>
+                                    <th>Nombre del Zapato</th>
+                                    <th>Color</th>
+                                    <th>Talla</th>
+                                    <th>Stock Actual</th>
+                                    <th>Precio de Venta</th>
+                                    <th>Iva</th>
+                                    <th>Estado</th>
+                                    <th class="admin-only-col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body">
+                                <!-- Productos cargados dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: CLIENTES -->
+                <section id="tab-clientes" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Gestión de Clientes</h2>
+                        <button class="action-btn-primary" id="btn-add-customer">
+                            <i class="fa-solid fa-plus"></i> Registrar Cliente
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Documento / NIT</th>
+                                    <th>Nombre Completo</th>
+                                    <th>Teléfono</th>
+                                    <th>Email</th>
+                                    <th>Ciudad</th>
+                                    <th>Fecha Registro</th>
+                                    <th class="admin-only-col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customers-table-body">
+                                <tr>
+                                    <td>222222222222</td>
+                                    <td>CONSUMIDOR FINAL</td>
+                                    <td>-</td>
+                                    <td>-</td>
+                                    <td>BOGOTA</td>
+                                    <td>21/06/2026</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: PROVEEDORES -->
+                <section id="tab-proveedores" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Maestro de Proveedores</h2>
+                        <button class="action-btn-primary" id="btn-add-supplier">
+                            <i class="fa-solid fa-plus"></i> Registrar Proveedor
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>NIT</th>
+                                    <th>Razón Social</th>
+                                    <th>Teléfono</th>
+                                    <th>Email</th>
+                                    <th>Ciudad</th>
+                                    <th>Lead Time (Días)</th>
+                                    <th class="admin-only-col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="suppliers-table-body">
+                                <!-- Proveedores cargados dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: REPORTES -->
+                <section id="tab-reportes" class="tab-pane">
+                    <div class="reportes-grid">
+                        <div class="report-card">
+                            <h3><i class="fa-solid fa-cash-register"></i> Ventas de Hoy</h3>
+                            <div class="report-value" id="report-sales-today">$ 0.00</div>
+                            <p>Total recaudado en el punto de venta</p>
+                        </div>
+                        <div class="report-card">
+                            <h3><i class="fa-solid fa-box"></i> Zapatos en Stock</h3>
+                            <div class="report-value" id="report-stock-qty">0 pares</div>
+                            <p>Total de inventario disponible</p>
+                        </div>
+                        <div class="report-card">
+                            <h3><i class="fa-solid fa-receipt"></i> Transacciones</h3>
+                            <div class="report-value" id="report-transactions-count">0</div>
+                            <p>Facturas emitidas hoy</p>
+                        </div>
+                    </div>
+                    
+                    <div class="reports-detailed-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 30px;">
+                        <!-- Ventas por Asesor -->
+                        <div>
+                            <h3 style="margin-bottom: 12px; font-family: 'Outfit', sans-serif;"><i class="fa-solid fa-user-tag" style="color: var(--primary);"></i> Ventas por Asesor</h3>
+                            <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                                <table class="app-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Asesor / Vendedor</th>
+                                            <th>Transacciones</th>
+                                            <th>Total Ventas</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="report-asesores-table-body">
+                                        <!-- Cargado dinámicamente -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- Ventas Recientes -->
+                        <div>
+                            <h3 style="margin-bottom: 12px; font-family: 'Outfit', sans-serif;"><i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i> Últimas Ventas</h3>
+                            <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                                <table class="app-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Factura</th>
+                                            <th>Fecha</th>
+                                            <th>Total</th>
+                                            <th>Asesor</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="report-ventas-recientes-table-body">
+                                        <!-- Cargado dinámicamente -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: AJUSTES DE INVENTARIO -->
+                <section id="tab-ajustes" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Ajustes Manuales de Stock</h2>
+                        <button class="action-btn-primary" id="btn-add-adjustment">
+                            <i class="fa-solid fa-plus"></i> Crear Ajuste de Inventario
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Ajuste #</th>
+                                    <th>Fecha</th>
+                                    <th>Motivo</th>
+                                    <th>Tipo</th>
+                                    <th>Bodega</th>
+                                    <th>Asesor</th>
+                                    <th>Total Ajustado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adjustments-table-body">
+                                <!-- Cargado dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: COMPRAS Y ENTRADAS -->
+                <section id="tab-compras" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Módulo de Compras e Ingresos</h2>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="action-btn-primary" id="btn-add-po">
+                                <i class="fa-solid fa-file-invoice-dollar"></i> Crear Orden de Compra
+                            </button>
+                            <button class="action-btn-primary" id="btn-add-entry" style="background: var(--secondary-gradient);">
+                                <i class="fa-solid fa-dolly"></i> Entrada de Almacén
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tabs Secundarios de Compras -->
+                    <div class="compras-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                        <button class="filter-btn active" id="btn-show-orders">Órdenes de Compra (OC)</button>
+                        <button class="filter-btn" id="btn-show-entries">Entradas de Almacén (ENT)</button>
+                    </div>
+
+                    <!-- Vista 1: Órdenes de Compra -->
+                    <div id="view-compras-orders" class="compras-view-pane active">
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>OC #</th>
+                                        <th>Proveedor</th>
+                                        <th>Fecha Orden</th>
+                                        <th>Fecha Entrega</th>
+                                        <th>Total Neto</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="orders-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Vista 2: Entradas de Almacén -->
+                    <div id="view-compras-entries" class="compras-view-pane" style="display: none;">
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Entrada #</th>
+                                        <th>OC Ref #</th>
+                                        <th>Fecha Entrada</th>
+                                        <th>Factura Prov</th>
+                                        <th>Total</th>
+                                        <th>Recibido Por</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="entries-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: CONTROL DE USUARIOS -->
+                <section id="tab-usuarios" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Gestión de Asesores y Usuarios</h2>
+                        <button class="action-btn-primary" id="btn-add-user">
+                            <i class="fa-solid fa-user-plus"></i> Registrar Nuevo Usuario
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre de Usuario</th>
+                                    <th>Nombre Completo</th>
+                                    <th>Perfil / Rol</th>
+                                    <th>Estado</th>
+                                    <th class="admin-only-col">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-table-body">
+                                <!-- Cargado dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- =====================================================================
+    MODALES (VENTANAS FLOTANTES)
+    ===================================================================== -->
+
+    <!-- MODAL: AGREGAR NUEVO ZAPATO -->
+    <div class="modal-overlay" id="modal-add-shoe-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Nuevo Zapato</h2>
+                <button class="close-modal-btn" id="btn-close-shoe-modal">&times;</button>
+            </div>
+            <form id="form-add-shoe">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="shoe-sku">SKU / Código de Barra:</label>
+                        <input type="text" id="shoe-sku" value="[AUTO-GENERADO]" disabled style="background-color: rgba(255,255,255,0.05); cursor: not-allowed; border-color: transparent;">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-ref">Referencia de Fábrica:</label>
+                        <input type="text" id="shoe-ref" required placeholder="Ej: AIR-MAX-01">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="shoe-name">Nombre / Descripción Comercial:</label>
+                        <input type="text" id="shoe-name" required placeholder="Ej: TENIS RUNNING NIKE AIR MAX">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-color">Color:</label>
+                        <input type="text" id="shoe-color" required placeholder="Ej: NEGRO/BLANCO">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-size">Talla / Medida:</label>
+                        <input type="text" id="shoe-size" required placeholder="Ej: 38">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-gender">Género / Línea:</label>
+                        <select id="shoe-gender" required>
+                            <option value="HOMBRE">Hombre</option>
+                            <option value="MUJER">Mujer</option>
+                            <option value="NIÑO">Niño</option>
+                            <option value="NIÑA">Niña</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-brand">Marca:</label>
+                        <select id="shoe-brand" required>
+                            <option value="ADIDAS">ADIDAS</option>
+                            <option value="NIKE">NIKE</option>
+                            <option value="PUMA">PUMA</option>
+                            <option value="LACOSTE">LACOSTE</option>
+                            <option value="HUGOBOSS">HUGOBOSS</option>
+                            <option value="NEWBALANCE">NEWBALANCE</option>
+                            <option value="REEBOOK">REEBOOK</option>
+                            <option value="LOUISVUITTON">LOUISVUITTON</option>
+                            <option value="GUCCI">GUCCI</option>
+                            <option value="ARMANI">ARMANI</option>
+                            <option value="GENERAL">OTRA / GENERAL</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-price">Precio de Venta (COP):</label>
+                        <input type="number" id="shoe-price" required min="0" placeholder="Precio al público">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-cost">Costo Promedio Inicial (COP):</label>
+                        <input type="number" id="shoe-cost" value="0" min="0" placeholder="Costo de adquisición">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-iva">IVA (%):</label>
+                        <select id="shoe-iva">
+                            <option value="19">19% (Tarifa General)</option>
+                            <option value="5">5% (Tarifa Diferencial)</option>
+                            <option value="0">0% (Exento)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-reorder">Stock Mínimo (Punto de Reorden):</label>
+                        <input type="number" id="shoe-reorder" value="5" min="0">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="shoe-photo-file">Foto del Modelo:</label>
+                        <div class="photo-upload-wrapper" style="display: flex; gap: 15px; align-items: center; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <div class="photo-preview" id="shoe-photo-preview" style="width: 60px; height: 60px; border-radius: 6px; border: 1px dashed var(--border-color); display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; overflow: hidden; background-image: url('/uploads/default_shoe.png'); flex-shrink: 0;">
+                                <i class="fa-regular fa-image" id="shoe-photo-preview-icon" style="font-size: 20px; color: var(--text-muted);"></i>
+                            </div>
+                            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                                <input type="file" id="shoe-photo-file" accept="image/*" style="font-size: 12px; width: 100%; max-width: 250px; background: none; border: none; padding: 0;">
+                                <input type="hidden" id="shoe-photo-url" value="/uploads/default_shoe.png">
+                                <span style="font-size: 10px; color: var(--text-muted);">Formatos admitidos: PNG, JPG, JPEG. Máx 5MB.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="btn-cancel-shoe">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Zapato</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: PROCESAR PAGO (CHECKOUT) -->
+    <div class="modal-overlay" id="modal-checkout-overlay">
+        <div class="modal-box checkout-modal">
+            <div class="modal-header">
+                <h2>Procesar Pago</h2>
+                <button class="close-modal-btn" id="btn-close-checkout-modal">&times;</button>
+            </div>
+            <div class="checkout-grid">
+                <div class="checkout-left">
+                    <h3>Método de Pago</h3>
+                    <div class="payment-methods">
+                        <button class="pay-method-btn active" data-method="EFECTIVO">
+                            <i class="fa-solid fa-money-bill-1-wave"></i> Efectivo
+                        </button>
+                        <button class="pay-method-btn" data-method="TRANSFERENCIA">
+                            <i class="fa-solid fa-mobile-screen"></i> Transferencia / Nequi
+                        </button>
+                        <button class="pay-method-btn" data-method="TARJETA">
+                            <i class="fa-solid fa-credit-card"></i> Datáfono / Tarjeta
+                        </button>
+                        <button class="pay-method-btn" data-method="CREDITO">
+                            <i class="fa-solid fa-handshake"></i> Crédito (Fiado)
+                        </button>
+                        <button class="pay-method-btn" data-method="PARCIAL">
+                            <i class="fa-solid fa-wallet"></i> Pago Parcial
+                        </button>
+                    </div>
+                    
+                    <div class="form-group margin-top-20" id="received-group">
+                        <label for="checkout-received">Monto Recibido (COP):</label>
+                        <input type="number" id="checkout-received" class="input-lg" placeholder="0.00">
+                    </div>
+
+                    <div class="form-group margin-top-20" id="abono-group" style="display: none;">
+                        <label for="checkout-abono">Abono Inicial (COP):</label>
+                        <input type="number" id="checkout-abono" class="input-lg" placeholder="0.00">
+                    </div>
+                </div>
+                
+                <div class="checkout-right">
+                    <div class="bill-total-box">
+                        <span>Total a Facturar</span>
+                        <h2 id="checkout-total-value">$ 0.00</h2>
+                    </div>
+                    <div class="bill-change-box">
+                        <span>Su Cambio</span>
+                        <h2 id="checkout-change-value">$ 0.00</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" id="btn-cancel-checkout">Regresar</button>
+                <button type="button" class="btn-submit btn-lg" id="btn-confirm-payment">
+                    <i class="fa-solid fa-check"></i> CONFIRMAR FACTURA & IMPRIMIR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SIMULADOR DE TICKET TÉRMICO -->
+    <div class="modal-overlay" id="modal-ticket-overlay">
+        <div class="modal-box ticket-modal">
+            <div class="modal-header">
+                <h2>Simulador de Impresión POS (ESC/POS)</h2>
+                <button class="close-modal-btn" id="btn-close-ticket-modal">&times;</button>
+            </div>
+            <div class="ticket-container">
+                <pre class="thermal-ticket" id="ticket-text">
+                    <!-- Contenido del ticket cargado dinámicamente -->
+                </pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-submit" id="btn-print-ok">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR NUEVO CLIENTE -->
+    <div class="modal-overlay" id="modal-add-customer-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Nuevo Cliente</h2>
+                <button class="close-modal-btn" id="btn-close-customer-modal">&times;</button>
+            </div>
+            <form id="form-add-customer">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="customer-nit">NIT / Cédula:</label>
+                        <input type="text" id="customer-nit" required placeholder="Ej: 10203040">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="customer-name">Nombre Completo:</label>
+                        <input type="text" id="customer-name" required placeholder="Ej: JUAN PEREZ">
+                    </div>
+                    <div class="form-group">
+                        <label for="customer-phone">Teléfono:</label>
+                        <input type="text" id="customer-phone" placeholder="Ej: 3001234567">
+                    </div>
+                    <div class="form-group">
+                        <label for="customer-email">Email:</label>
+                        <input type="email" id="customer-email" placeholder="Ej: juan@gmail.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="customer-address">Dirección:</label>
+                        <input type="text" id="customer-address" placeholder="Ej: Calle 100 #15-20">
+                    </div>
+                    <div class="form-group">
+                        <label for="customer-city">Ciudad:</label>
+                        <input type="text" id="customer-city" value="BOGOTA">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="btn-cancel-customer">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR NUEVO PROVEEDOR -->
+    <div class="modal-overlay" id="modal-add-supplier-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Nuevo Proveedor</h2>
+                <button class="close-modal-btn" id="btn-close-supplier-modal">&times;</button>
+            </div>
+            <form id="form-add-supplier">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="supplier-nit">NIT:</label>
+                        <input type="text" id="supplier-nit" required placeholder="Ej: 900123456-1">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="supplier-name">Razón Social:</label>
+                        <input type="text" id="supplier-name" required placeholder="Ej: CALZADO BUCARAMANGA SAS">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-phone">Teléfono:</label>
+                        <input type="text" id="supplier-phone" placeholder="Ej: 6012223344">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-email">Email:</label>
+                        <input type="email" id="supplier-email" placeholder="Ej: proveedores@calzado.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-address">Dirección:</label>
+                        <input type="text" id="supplier-address" placeholder="Ej: Carrera 15 #50-10">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-city">Ciudad:</label>
+                        <input type="text" id="supplier-city" value="BOGOTA">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-leadtime">Lead Time (Días de entrega):</label>
+                        <input type="number" id="supplier-leadtime" value="3" min="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="btn-cancel-supplier">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Proveedor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR NUEVO USUARIO -->
+    <div class="modal-overlay" id="modal-add-user-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Nuevo Usuario / Asesor</h2>
+                <button class="close-modal-btn" id="btn-close-user-modal">&times;</button>
+            </div>
+            <form id="form-add-user-inner">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="user-username">Nombre de Usuario:</label>
+                        <input type="text" id="user-username" required placeholder="Ej: VENDEDOR1">
+                    </div>
+                    <div class="form-group">
+                        <label for="user-password">Contraseña:</label>
+                        <input type="password" id="user-password" required placeholder="Mínimo 4 caracteres">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="user-fullname">Nombre Completo:</label>
+                        <input type="text" id="user-fullname" required placeholder="Ej: CARLOS MENDOZA">
+                    </div>
+                    <div class="form-group">
+                        <label for="user-role">Perfil / Rol:</label>
+                        <select id="user-role" required>
+                            <option value="OPERADOR">OPERADOR (Acceso POS limitado)</option>
+                            <option value="AUDITOR">AUDITOR (Solo Consulta & Reportes)</option>
+                            <option value="ADMIN">ADMINISTRADOR (Acceso Total)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="btn-cancel-user">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Usuario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CREAR AJUSTE DE INVENTARIO -->
+    <div class="modal-overlay" id="modal-add-adjustment-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Ajuste de Stock</h2>
+                <button class="close-modal-btn" id="btn-close-adjustment-modal">&times;</button>
+            </div>
+            <form id="form-add-adjustment">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="adj-type">Tipo de Movimiento:</label>
+                        <select id="adj-type" required>
+                            <option value="ENTRADA">ENTRADA (Aumentar Inventario)</option>
+                            <option value="SALIDA">SALIDA (Disminuir Inventario)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="adj-reason">Motivo del Ajuste:</label>
+                        <select id="adj-reason" required>
+                            <option value="MERMAS">MERMAS / DAÑO</option>
+                            <option value="SOBRANTES">SOBRANTES DE CONTEO</option>
+                            <option value="AJUSTE_INICIAL">AJUSTE DE CARGA INICIAL</option>
+                            <option value="OBSOLESCENCIA">OBSOLESCENCIA</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="adj-obs">Observaciones:</label>
+                        <input type="text" id="adj-obs" placeholder="Ej: Conteo físico del mes de junio">
+                    </div>
+                    
+                    <div class="form-group col-span-2" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px;">
+                        <h4 style="margin-bottom: 10px; font-family: 'Outfit';">Agregar Ítem</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 10px; align-items: end;">
+                            <div>
+                                <label for="adj-item-prod">Zapato / Modelo:</label>
+                                <select id="adj-item-prod" style="width: 100%; margin: 0;"></select>
+                            </div>
+                            <div>
+                                <label for="adj-item-qty">Cantidad:</label>
+                                <input type="number" id="adj-item-qty" value="1" min="1" style="width: 100%; margin: 0;">
+                            </div>
+                            <div>
+                                <label for="adj-item-cost">Costo / Par (COP):</label>
+                                <input type="number" id="adj-item-cost" value="0" min="0" style="width: 100%; margin: 0;">
+                            </div>
+                            <button type="button" class="action-btn-primary" id="btn-adj-add-line" style="margin: 0; padding: 10px 15px; height: 38px;">Agregar</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group col-span-2">
+                        <div class="table-wrapper" style="max-height: 150px; overflow-y: auto;">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Zapato</th>
+                                        <th>Cant.</th>
+                                        <th>Costo Unit.</th>
+                                        <th>Total</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adj-lines-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="margin-top: 15px;">
+                    <button type="button" class="btn-cancel" id="btn-cancel-adjustment">Cancelar</button>
+                    <button type="submit" class="btn-submit">Procesar Ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CREAR ORDEN DE COMPRA -->
+    <div class="modal-overlay" id="modal-add-po-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Orden de Compra (OC)</h2>
+                <button class="close-modal-btn" id="btn-close-po-modal">&times;</button>
+            </div>
+            <form id="form-add-po">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="po-supplier">Proveedor:</label>
+                        <select id="po-supplier" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="po-delivery-date">Fecha Promesa Entrega:</label>
+                        <input type="date" id="po-delivery-date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="po-payment-cond">Condición Pago:</label>
+                        <select id="po-payment-cond">
+                            <option value="Contado">Contado</option>
+                            <option value="Credito 30 dias">Crédito 30 días</option>
+                            <option value="Credito 60 dias">Crédito 60 días</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="po-obs">Observaciones:</label>
+                        <input type="text" id="po-obs" placeholder="Ej: Pedido temporada escolar">
+                    </div>
+                    
+                    <div class="form-group col-span-2" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px;">
+                        <h4 style="margin-bottom: 10px; font-family: 'Outfit';">Agregar Ítem a Orden</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 10px; align-items: end;">
+                            <div>
+                                <label for="po-item-prod">Zapato / Modelo:</label>
+                                <select id="po-item-prod" style="width: 100%; margin: 0;"></select>
+                            </div>
+                            <div>
+                                <label for="po-item-qty">Cantidad:</label>
+                                <input type="number" id="po-item-qty" value="10" min="1" style="width: 100%; margin: 0;">
+                            </div>
+                            <div>
+                                <label for="po-item-cost">Precio Unitario (COP):</label>
+                                <input type="number" id="po-item-cost" value="0" min="0" style="width: 100%; margin: 0;">
+                            </div>
+                            <button type="button" class="action-btn-primary" id="btn-po-add-line" style="margin: 0; padding: 10px 15px; height: 38px;">Agregar</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group col-span-2">
+                        <div class="table-wrapper" style="max-height: 150px; overflow-y: auto;">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Zapato</th>
+                                        <th>Cant.</th>
+                                        <th>Precio Unit.</th>
+                                        <th>Total</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="po-lines-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="margin-top: 15px;">
+                    <button type="button" class="btn-cancel" id="btn-cancel-po">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Orden de Compra</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR ENTRADA DE ALMACÉN -->
+    <div class="modal-overlay" id="modal-add-entry-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Registrar Entrada de Almacén</h2>
+                <button class="close-modal-btn" id="btn-close-entry-modal">&times;</button>
+            </div>
+            <form id="form-add-entry">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="entry-po-ref">Vincular a Orden de Compra (OC):</label>
+                        <select id="entry-po-ref">
+                            <option value="">-- Entrada Directa (Sin OC) --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="entry-invoice-num">Factura del Proveedor #:</label>
+                        <input type="text" id="entry-invoice-num" required placeholder="Ej: FAC-1234">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="entry-obs">Observaciones:</label>
+                        <input type="text" id="entry-obs" placeholder="Ej: Recepción en bodega principal">
+                    </div>
+
+                    <div class="form-group col-span-2" id="entry-add-line-section" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px;">
+                        <h4 style="margin-bottom: 10px; font-family: 'Outfit';">Agregar Ítem Recibido</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 10px; align-items: end;">
+                            <div>
+                                <label for="entry-item-prod">Zapato / Modelo:</label>
+                                <select id="entry-item-prod" style="width: 100%; margin: 0;"></select>
+                            </div>
+                            <div>
+                                <label for="entry-item-qty">Cantidad:</label>
+                                <input type="number" id="entry-item-qty" value="1" min="1" style="width: 100%; margin: 0;">
+                            </div>
+                            <div>
+                                <label for="entry-item-cost">Costo de Entrada (COP):</label>
+                                <input type="number" id="entry-item-cost" value="0" min="0" style="width: 100%; margin: 0;">
+                            </div>
+                            <button type="button" class="action-btn-primary" id="btn-entry-add-line" style="margin: 0; padding: 10px 15px; height: 38px;">Agregar</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group col-span-2">
+                        <div class="table-wrapper" style="max-height: 150px; overflow-y: auto;">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Zapato</th>
+                                        <th>Cant.</th>
+                                        <th>Costo Unit.</th>
+                                        <th>Total</th>
+                                        <th id="entry-col-action">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="entry-lines-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer" style="margin-top: 15px;">
+                    <button type="button" class="btn-cancel" id="btn-cancel-entry">Cancelar</button>
+                    <button type="submit" class="btn-submit">Procesar Ingreso</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE LOGIN (OVERLAY COMPLETO) -->
+    <div id="login-screen" class="login-screen-overlay active">
+        <div class="login-box">
+            <div class="login-logo">
+                <i class="fa-solid fa-shoe-prints logo-icon"></i>
+                <h2>JFStore</h2>
+                <span>ACCESO AL SISTEMA</span>
+            </div>
+            <form id="form-login">
+                <div class="form-group">
+                    <label for="login-username">Usuario Master o Trabajador:</label>
+                    <input type="text" id="login-username" required placeholder="Ej: ADMIN o VENDEDOR">
+                </div>
+                <div class="form-group margin-top-20">
+                    <label for="login-password">Contraseña:</label>
+                    <input type="password" id="login-password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn-login margin-top-20">
+                    <i class="fa-solid fa-right-to-bracket"></i> INGRESAR AL POS
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Script de la Aplicación -->
+    <script src="app.js"></script>
+</body>
+</html>
