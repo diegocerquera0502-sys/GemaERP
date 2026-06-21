@@ -1,0 +1,70 @@
+# ─────────────────────────────────────────────────────────────────
+#  JFStore APIShoes — .gitignore
+# ─────────────────────────────────────────────────────────────────
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+pip-log.txt
+.installed.cfg
+*.manifest
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+.env
+ENV/
+
+# Configuración local / secretos
+.env.local
+*.env
+config_local.py
+secrets.py
+
+# Base de datos SQLite (generada automáticamente)
+database/*.db
+database/*.db-shm
+database/*.db-wal
+*.sqlite
+*.sqlite3
+
+# Uploads y archivos generados
+uploads/
+media/
+*.log
+logs/
+
+# IDE y editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Distribución / empaquetado
+*.spec
+*.exe
+*.dmg
+
+# Pruebas y cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+nosetests.xml
+coverage.xml
+*.cover
+
+# Jupyter
+.ipynb_checkpoints/
