@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
     <title>JFStore - POS & Control de Inventarios</title>
     <!-- Google Fonts: Inter & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,7 @@
     <!-- FontAwesome para Iconos Premium -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Estilos Premium Personalizados -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -22,8 +22,8 @@
                 <i class="fa-solid fa-shoe-prints logo-icon"></i>
                 <div class="brand-text">
                     <h1>JFStore</h1>
-                    <span>ZAPATERÍA ERP LITE</span>
                 </div>
+                <button id="btn-close-sidebar-arrow" class="mobile-only-btn" style="background: transparent; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; margin-left: auto; padding: 4px;"><i class="fa-solid fa-chevron-left"></i></button>
             </div>
             
             <nav class="nav-menu">
@@ -43,6 +43,10 @@
                     <i class="fa-solid fa-truck-ramp-box"></i>
                     <span>Proveedores</span>
                 </a>
+                <a href="#" class="nav-item admin-only" data-tab="traslados">
+                    <i class="fa-solid fa-truck-moving"></i>
+                    <span>Traslados</span>
+                </a>
                 <a href="#" class="nav-item" data-tab="ajustes">
                     <i class="fa-solid fa-sliders"></i>
                     <span>Ajustes Stock</span>
@@ -59,16 +63,31 @@
                     <i class="fa-solid fa-chart-pie"></i>
                     <span>Cuadre & Reportes</span>
                 </a>
+                <a href="#" class="nav-item" data-tab="documentos">
+                    <i class="fa-solid fa-file-invoice"></i>
+                    <span>Documentos</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="caracteristicas">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Características</span>
+                </a>
             </nav>
 
             <div class="sidebar-footer">
-                <div class="user-profile">
+                
+                    <div class="user-profile" id="btn-caja" title="Gestión de Caja" style="cursor: pointer; background: var(--bg-surface-hover); border-radius: var(--radius-full); width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-right: 12px; border: 1px solid var(--border-color);">
+                        <i class="fa-solid fa-cash-register" style="color: var(--primary);"></i>
+                    </div>
+
+                    <div class="user-profile">
                     <div class="avatar"><i class="fa-solid fa-user-tie"></i></div>
                     <div class="user-info">
                         <span class="user-name" id="profile-user-name">VENDEDOR CAJA 1</span>
                         <span class="user-role" id="profile-user-role">Administrador</span>
                     </div>
-                    <button id="btn-logout" title="Cerrar Sesión" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px; margin-left: auto; transition: var(--transition-fast);"><i class="fa-solid fa-right-from-bracket"></i></button>
+                    <button id="btn-logout" class="action-btn-danger" title="Cerrar Sesión" style="padding: 6px 12px; font-size: 12px; margin-left: auto;">
+                        <i class="fa-solid fa-right-from-bracket"></i> Salir
+                    </button>
                 </div>
             </div>
         </aside>
@@ -77,7 +96,8 @@
         <main class="main-content">
             <!-- Barra Superior de Estado -->
             <header class="top-header">
-                <div class="header-search">
+                <button id="btn-toggle-sidebar" style="background: transparent; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; margin-right: 16px;"><i class="fa-solid fa-bars"></i></button>
+                    <div class="header-search">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="text" id="global-search" placeholder="Buscar por SKU, referencia o nombre...">
                 </div>
@@ -98,6 +118,52 @@
                     <div class="pos-grid">
                         <!-- Panel Izquierdo: Catálogo de Zapatos -->
                         <div class="pos-catalog">
+                            
+                            <!-- WIZARD MÓVIL PARA FILTROS (Solo visible en pantallas pequeñas) -->
+                            <div id="mobile-filter-wizard" class="mobile-only-wizard" style="display: none;">
+                                <h3 style="margin-bottom: 12px; font-size: 14px; color: var(--text-main);">Asistente de Búsqueda</h3>
+                                
+                                <label>Búsqueda Libre (Opcional)</label>
+                                <input type="text" id="mob-filter-text" class="modern-input" placeholder="Ej. Puma, Blanco..." style="margin-bottom: 16px;">
+
+                                <label>1. Categoría</label>
+                                <select id="mob-filter-cat" class="modern-input">
+                                    <option value="">Todas las Categorías</option>
+                                </select>
+
+                                <label>2. Marca</label>
+                                <select id="mob-filter-brand" class="modern-input" disabled>
+                                    <option value="">Elige Categoría primero...</option>
+                                </select>
+
+                                <label>3. Referencia del Zapato</label>
+                                <select id="mob-filter-ref" class="modern-input" disabled>
+                                    <option value="">Elige Marca primero...</option>
+                                </select>
+
+                                <label>4. Color</label>
+                                <select id="mob-filter-color" class="modern-input" disabled>
+                                    <option value="">Elige Referencia primero...</option>
+                                </select>
+
+                                <label>5. Talla</label>
+                                <select id="mob-filter-size" class="modern-input" disabled>
+                                    <option value="">Elige Color primero...</option>
+                                </select>
+
+                                <button id="btn-apply-mob-filters" class="action-btn-primary" style="margin-top: 16px; width: 100%; padding: 12px; font-weight: bold; background: var(--primary-gradient);">
+                                    <i class="fa-solid fa-search"></i> Buscar Zapatos
+                                </button>
+                            </div>
+                            
+                            <!-- BOTÓN PARA VOLVER A LOS FILTROS -->
+                            <div id="mobile-change-filters-bar" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                                <span id="mob-active-filters-text" style="font-size: 11px; color: var(--secondary); font-weight: bold;"></span>
+                                <button id="btn-show-mob-wizard" class="action-btn-secondary" style="font-size: 11px; padding: 6px 12px;">
+                                    <i class="fa-solid fa-filter"></i> Cambiar Filtros
+                                </button>
+                            </div>
+
                             <div class="filter-bar">
                                 <button class="filter-btn active" data-filter="all">Todos</button>
                                 <button class="filter-btn" data-filter="HOMBRE">Hombre</button>
@@ -161,27 +227,65 @@
 
                 <!-- PESTAÑA: INVENTARIO DE ZAPATOS -->
                 <section id="tab-inventario" class="tab-pane">
-                    <div class="table-container-header">
-                        <h2>Maestro de Zapatos y Stock</h2>
-                        <button class="action-btn-primary" id="btn-add-shoe">
-                            <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
-                        </button>
+                    
+                    <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <h2>Maestro de Zapatos y Stock</h2>
+                            <button class="action-btn-primary" id="btn-add-shoe">
+                                <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
+                            </button>
+                        </div>
+                        
+                        <!-- FILTROS DINAMICOS -->
+                        <div class="filters-container" style="display: flex; gap: 12px; flex-wrap: wrap; background: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <div style="flex: 1; min-width: 200px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Buscar Ref / Nombre</label>
+                                <input type="text" id="filter-inv-text" class="modern-input" placeholder="Ej. NIKE123..." style="margin-top: 4px; width: 100%;">
+                            </div>
+                            
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Marca</label>
+                                <select id="filter-inv-marca" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todas las Marcas</option>
+                                    <option value="ADIDAS">ADIDAS</option>
+                                    <option value="LACOSTE">LACOSTE</option>
+                                    <option value="NIKE">NIKE</option>
+                                    <option value="PUMA">PUMA</option>
+                                </select>
+                            </div>
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea / Categoría</label>
+                                <select id="filter-inv-linea" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todas las líneas</option>
+                                    <option value="HOMBRE">Hombre</option>
+                                    <option value="MUJER">Mujer</option>
+                                    <option value="NIÑA">Niña</option>
+                                    <option value="NIÑO">Niño</option>
+                                </select>
+                            </div>
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Stock Total</label>
+                                <select id="filter-inv-stock" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todos los niveles</option>
+                                    <option value="con_stock">Disponibles (> 0)</option>
+                                    <option value="bajo_stock">Stock Crítico (<= 3)</option>
+                                    <option value="sin_stock">Agotados (0)</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
+
 
                     <div class="table-wrapper">
                         <table class="app-table">
                             <thead>
                                 <tr>
-                                    <th>SKU</th>
-                                    <th>Referencia</th>
-                                    <th>Nombre del Zapato</th>
-                                    <th>Color</th>
-                                    <th>Talla</th>
-                                    <th>Stock Actual</th>
-                                    <th>Precio de Venta</th>
-                                    <th>Iva</th>
-                                    <th>Estado</th>
-                                    <th class="admin-only-col">Acciones</th>
+                                    <th>Ref</th>
+                                    <th>Nombre</th>
+                                    <th>Línea</th>
+                                    <th>Stock Total</th>
+                                    <th>Precio Base</th>
+                                    <th class="admin-only-col" style="width: 120px; text-align: center;">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="inventory-table-body">
@@ -434,6 +538,77 @@
                     </div>
                 </section>
 
+                <!-- PESTAÑA: DOCUMENTOS -->
+                <section id="tab-documentos" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Maestro de Documentos (Historial)</h2>
+                    </div>
+                    <div class="filters-container" style="display: flex; gap: 15px; margin-bottom: 20px;">
+                        <input type="text" id="filter-docs-num" class="styled-input" placeholder="Buscar por número..." style="max-width: 200px;">
+                        <select id="filter-docs-type" class="styled-select" style="max-width: 150px;">
+                            <option value="">Todos los Tipos</option>
+                            <option value="POS">Venta POS</option>
+                            <option value="OC">Orden de Compra</option>
+                            <option value="ENT">Entrada Almacén</option>
+                        </select>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Número</th>
+                                    <th>Fecha</th>
+                                    <th>Tercero</th>
+                                    <th>Total / Info</th>
+                                </tr>
+                            </thead>
+                            <tbody id="docs-table-body">
+                                <!-- Cargado dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: CARACTERISTICAS -->
+                <section id="tab-caracteristicas" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Tablas de Características Maestras</h2>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; padding: 20px 0;">
+                        <!-- Bodegas -->
+                        <div class="card-summary">
+                            <div class="card-icon" style="background: rgba(59,130,246,0.1); color: #3b82f6;">
+                                <i class="fa-solid fa-warehouse"></i>
+                            </div>
+                            <div class="card-info">
+                                <h3>Bodegas</h3>
+                                <p id="count-bodegas">Cargando...</p>
+                            </div>
+                        </div>
+                        <!-- Unidades -->
+                        <div class="card-summary">
+                            <div class="card-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                                <i class="fa-solid fa-ruler-horizontal"></i>
+                            </div>
+                            <div class="card-info">
+                                <h3>Unidades de Medida</h3>
+                                <p id="count-unidades">Cargando...</p>
+                            </div>
+                        </div>
+                        <!-- Sucursales -->
+                        <div class="card-summary">
+                            <div class="card-icon" style="background: rgba(139,92,246,0.1); color: #8b5cf6;">
+                                <i class="fa-solid fa-store"></i>
+                            </div>
+                            <div class="card-info">
+                                <h3>Sucursales</h3>
+                                <p id="count-sucursales">Cargando...</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
             </div>
         </main>
     </div>
@@ -465,11 +640,15 @@
                     </div>
                     <div class="form-group">
                         <label for="shoe-color">Color:</label>
-                        <input type="text" id="shoe-color" required placeholder="Ej: NEGRO/BLANCO">
+                        <select id="shoe-color" class="modern-input" required>
+                            <option value="">Selecciona un Color</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label for="shoe-size">Talla / Medida:</label>
-                        <input type="text" id="shoe-size" required placeholder="Ej: 38">
+                        <select id="shoe-size" class="modern-input" required>
+                            <option value="">Selecciona una Talla</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label for="shoe-gender">Género / Línea:</label>
@@ -561,6 +740,10 @@
                         <button class="pay-method-btn" data-method="CREDITO">
                             <i class="fa-solid fa-handshake"></i> Crédito (Fiado)
                         </button>
+
+                        <button class="pay-method-btn" data-method="PUNTOS">
+                            <i class="fa-solid fa-star"></i> Puntos de Lealtad
+                        </button>
                         <button class="pay-method-btn" data-method="PARCIAL">
                             <i class="fa-solid fa-wallet"></i> Pago Parcial
                         </button>
@@ -615,14 +798,15 @@
         </div>
     </div>
 
-    <!-- MODAL: REGISTRAR NUEVO CLIENTE -->
+    <!-- MODAL: REGISTRAR/EDITAR CLIENTE -->
     <div class="modal-overlay" id="modal-add-customer-overlay">
         <div class="modal-box">
             <div class="modal-header">
-                <h2>Registrar Nuevo Cliente</h2>
+                <h2 id="modal-customer-title">Registrar Nuevo Cliente</h2>
                 <button class="close-modal-btn" id="btn-close-customer-modal">&times;</button>
             </div>
             <form id="form-add-customer">
+                <input type="hidden" id="customer-id">
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="customer-nit">NIT / Cédula:</label>
@@ -657,14 +841,15 @@
         </div>
     </div>
 
-    <!-- MODAL: REGISTRAR NUEVO PROVEEDOR -->
+    <!-- MODAL: REGISTRAR/EDITAR PROVEEDOR -->
     <div class="modal-overlay" id="modal-add-supplier-overlay">
         <div class="modal-box">
             <div class="modal-header">
-                <h2>Registrar Nuevo Proveedor</h2>
+                <h2 id="modal-supplier-title">Registrar Nuevo Proveedor</h2>
                 <button class="close-modal-btn" id="btn-close-supplier-modal">&times;</button>
             </div>
             <form id="form-add-supplier">
+                <input type="hidden" id="supplier-id">
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="supplier-nit">NIT:</label>
@@ -703,14 +888,15 @@
         </div>
     </div>
 
-    <!-- MODAL: REGISTRAR NUEVO USUARIO -->
+    <!-- MODAL: REGISTRAR/EDITAR USUARIO -->
     <div class="modal-overlay" id="modal-add-user-overlay">
         <div class="modal-box">
             <div class="modal-header">
-                <h2>Registrar Nuevo Usuario / Asesor</h2>
+                <h2 id="modal-user-title">Registrar Nuevo Usuario / Asesor</h2>
                 <button class="close-modal-btn" id="btn-close-user-modal">&times;</button>
             </div>
             <form id="form-add-user-inner">
+                <input type="hidden" id="user-id">
                 <div class="form-grid">
                     <div class="form-group">
                         <label for="user-username">Nombre de Usuario:</label>
@@ -957,6 +1143,42 @@
         </div>
     </div>
 
+    <!-- MODAL: KARDEX (MOVIMIENTOS DE ITEM) -->
+    <div class="modal-overlay" id="modal-kardex-overlay">
+        <div class="modal-box" style="max-width: 900px; width: 95%;">
+            <div class="modal-header">
+                <h2>Movimientos de Inventario (Kardex)</h2>
+                <button class="close-modal-btn" id="btn-close-kardex-modal">&times;</button>
+            </div>
+            <div style="padding: 15px; background: var(--bg-color); border-bottom: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 15px;">
+                <h3 id="kardex-item-name" style="margin-bottom: 5px; color: var(--text-color);">Producto: ...</h3>
+                <div style="display: flex; gap: 20px; font-size: 14px; color: var(--text-muted);">
+                    <span id="kardex-item-sku">SKU: ...</span>
+                    <span id="kardex-item-stock"><strong>Stock Actual:</strong> ...</span>
+                </div>
+            </div>
+            <div class="table-wrapper" style="max-height: 400px; overflow-y: auto;">
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Documento</th>
+                            <th>Nº Doc</th>
+                            <th>Cant.</th>
+                            <th>Costo Unit.</th>
+                            <th>Saldo Cant.</th>
+                            <th>Observaciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kardex-table-body">
+                        <!-- Cargado dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- PANTALLA DE LOGIN (OVERLAY COMPLETO) -->
     <div id="login-screen" class="login-screen-overlay active">
         <div class="login-box">
@@ -982,6 +1204,58 @@
     </div>
 
     <!-- Script de la Aplicación -->
-    <script src="app.js"></script>
+    
+
+    <!-- MODAL CAJA (ARQUEOS Y EGRESOS) -->
+    <div class="modal-overlay" id="modal-caja-overlay">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Gestión de Caja Registradora</h2>
+                <button class="modal-close" id="btn-close-caja-modal"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="caja-body">
+                <!-- Se llena con Javascript dependiendo del estado -->
+                <div style="text-align: center; padding: 20px;">Cargando estado de caja...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DEVOLUCIONES -->
+    <div class="modal-overlay" id="modal-devolucion-overlay">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>Registrar Devolución</h2>
+                <button class="modal-close" id="btn-close-devolucion-modal"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <p>Seleccione la cantidad a devolver de cada artículo de la Factura <strong id="dev-factura-id"></strong></p>
+                <div class="table-wrapper" style="margin-top: 10px;">
+                    <table class="app-table">
+                        <thead>
+                            <tr>
+                                <th>Ref / Zapato</th>
+                                <th>Talla/Color</th>
+                                <th>Comprados</th>
+                                <th>A Devolver</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devolucion-items-body">
+                            <!-- JS fill -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="form-group" style="margin-top: 16px;">
+                    <label>Motivo de la Devolución:</label>
+                    <textarea id="dev-motivo" class="modern-input" rows="2" placeholder="Ej: Zapato quedó pequeño, defecto de fábrica..." required></textarea>
+                </div>
+                <div class="modal-footer" style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 12px;">
+                    <button class="action-btn-secondary" id="btn-cancel-devolucion">Cancelar</button>
+                    <button class="action-btn-primary" id="btn-confirm-devolucion">Procesar Devolución</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="app.js?v=5"></script>
 </body>
 </html>

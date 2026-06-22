@@ -77,7 +77,9 @@ h1, h2, h3, .brand h1 {
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
-    height: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
     z-index: 10;
 }
 
@@ -113,12 +115,36 @@ h1, h2, h3, .brand h1 {
     letter-spacing: 1px;
 }
 
+.sidebar-nav {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+}
 .nav-menu {
     padding: 20px 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    flex-grow: 1;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.nav-menu::-webkit-scrollbar {
+    width: 6px;
+}
+.nav-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
 }
 
 .nav-item {
@@ -1201,4 +1227,178 @@ form {
 
 body.is-admin .admin-only-col {
     display: table-cell !important;
+}
+
+/* =====================================================================
+   FORM CONTROLS & MODERN INPUTS
+   ===================================================================== */
+.modern-input {
+    width: 100%;
+    padding: 10px 14px;
+    background-color: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 14px;
+    transition: var(--transition-fast);
+    outline: none;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.modern-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+}
+
+.modern-input::placeholder {
+    color: var(--text-muted);
+}
+
+select.modern-input {
+    appearance: none;
+    background-image: url(\'data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E\');
+    background-repeat: no-repeat;
+    background-position: right 14px top 50%;
+    background-size: 10px auto;
+    padding-right: 30px;
+    cursor: pointer;
+}
+
+select.modern-input:hover {
+    border-color: var(--text-muted);
+}
+
+.filters-container label {
+    display: inline-block;
+    margin-bottom: 6px;
+    letter-spacing: 0.5px;
+}
+
+select.modern-input option {
+    color: #111827; /* Dark text for options */
+    background-color: #ffffff; /* White background for options */
+}
+
+
+/* SIDEBAR COLLAPSE STYLES */
+.app-container {
+    transition: grid-template-columns 0.3s ease;
+}
+.app-container.collapsed {
+    grid-template-columns: 0px 1fr;
+}
+.app-container.collapsed .sidebar {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.top-header {
+    display: flex;
+    align-items: center;
+}
+
+
+/* =====================================================================
+   RESPONSIVE & MOBILE UI (Opciones 2 y 3)
+   ===================================================================== */
+
+/* 1. SCROLL HORIZONTAL EN TABLAS */
+.table-wrapper, .table-container-body {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch; /* Smooth scroll on iOS */
+    width: 100%;
+}
+.app-table {
+    min-width: 600px; /* Force minimum width to trigger horizontal scroll instead of squishing */
+}
+
+@media (max-width: 768px) {
+    /* SOLO COMPORTAMIENTO DEL SIDEBAR FLOTANTE */
+    .app-container, .app-container.collapsed {
+        grid-template-columns: 1fr !important; /* Una sola columna en celular siempre */
+        display: block;
+    }
+    
+    .sidebar {
+        position: fixed;
+        left: -260px; /* Oculto a la izquierda por defecto */
+        top: 0;
+        bottom: 0;
+        z-index: 1000; /* Flota sobre todo */
+        transition: left 0.3s ease;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+    }
+    
+    /* Cuando se presiona el botón hamburguesa en celular, le quitamos la clase collapsed que le pone JS 
+       o mejor dicho, si está activo se muestra */
+    .app-container:not(.collapsed) .sidebar {
+        left: 0;
+        visibility: visible;
+        opacity: 1;
+    }
+    
+}
+
+.mobile-only-btn {
+    display: none;
+}
+@media (max-width: 768px) {
+    .mobile-only-btn {
+        display: block;
+    }
+    
+    /* Ajustes específicos del Punto de Venta (POS) en móviles */
+    .pos-grid {
+        display: flex !important;
+        flex-direction: column;
+        height: auto !important;
+        gap: 16px;
+    }
+    
+    .pos-catalog {
+        height: 55vh; /* Ocupa un poco más de la mitad de la pantalla */
+        min-height: 350px;
+    }
+    
+    .pos-cart {
+        height: auto;
+        min-height: 350px;
+        border-left: none !important;
+        border-top: 3px solid var(--primary) !important;
+        padding-top: 16px;
+    }
+}
+
+
+/* ESTILOS DEL ASISTENTE DE FILTROS MÓVIL */
+.mobile-only-wizard label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+    /* Ocultar barra de filtros de desktop */
+    .filter-bar {
+        display: none !important;
+    }
+    
+    /* Mostrar Wizard si tiene display block */
+    .mobile-only-wizard {
+        background-color: var(--bg-surface-hover);
+        padding: 16px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-color);
+        margin-bottom: 16px;
+    }
+    
+    /* Ocultar la cuadrícula hasta que se busque */
+    #pos-products-list.mob-hidden {
+        display: none !important;
+    }
 }

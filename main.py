@@ -126,6 +126,36 @@ class ItemCreate(BaseModel):
     punto_reorden: Optional[int] = 5
     imagen: Optional[str] = "/uploads/default_shoe.png"
 
+
+# --- MODELOS CAJA Y DEVOLUCIONES ---
+class CajaAbrir(BaseModel):
+    id_usuario: int
+    monto_apertura: float
+
+class CajaCerrar(BaseModel):
+    id_caja_turno: int
+    monto_declarado: float
+    observaciones: Optional[str] = ""
+
+class MovimientoCaja(BaseModel):
+    id_caja_turno: int
+    id_usuario: int
+    tipo_movimiento: str # INGRESO, EGRESO
+    monto: float
+    concepto: str
+
+class DevolucionItem(BaseModel):
+    id_producto: int
+    cantidad: float
+    precio_unitario: float
+    ext_1: Optional[str] = None
+    ext_2: Optional[str] = None
+
+class DevolucionCreate(BaseModel):
+    id_usuario: int
+    motivo: str
+    items: List[DevolucionItem]
+
 class UserUpdate(BaseModel):
     username: str
     nombre: str
@@ -181,8 +211,10 @@ class SaleItem(BaseModel):
 class SaleCreate(BaseModel):
     id_cliente: int = 1
     id_usuario_vende: int = 1
-    medio_pago: str = "EFECTIVO" # EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, PARCIAL
+    id_vendedor: int = 1
+    medio_pago: str = "EFECTIVO" # EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, PARCIAL, PUNTOS
     abono_inicial: Optional[float] = 0.0
+    abono_puntos: Optional[float] = 0.0
     items: List[SaleItem]
     observaciones: Optional[str] = None
 
@@ -313,6 +345,60 @@ def obtener_productos():
         for p in formatted:
             p["stock_actual"] = int(stock_map.get(p["id"], 0))
             
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/productos/matriz", tags=["Inventario"])
+def obtener_matriz_productos():
+    """Obtiene el inventario agrupado por referencia para la vista matricial."""
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT p.referencia, p.nombre, p.linea, p.sub_linea, p.precio_venta, p.imagen,
+                   SUM(COALESCE(e.cantidad, 0)) as total_stock
+            FROM productos p
+            LEFT JOIN existencias e ON p.id = e.id_producto AND e.id_bodega = 1
+            WHERE p.activo = 1
+            GROUP BY p.referencia, p.nombre, p.linea, p.sub_linea, p.precio_venta, p.imagen
+        """)
+        rows = cursor.fetchall()
+        
+        cursor.execute("""
+            SELECT p.id, p.referencia, p.ext_1 as color, p.ext_2 as talla, COALESCE(e.cantidad, 0) as stock
+            FROM productos p
+            LEFT JOIN existencias e ON p.id = e.id_producto AND e.id_bodega = 1
+            WHERE p.activo = 1
+        """)
+        variants_raw = cursor.fetchall()
+        conn.close()
+        
+        variants_map = {}
+        for vr in variants_raw:
+            ref = vr[1]
+            if ref not in variants_map:
+                variants_map[ref] = []
+            variants_map[ref].append({
+                "id": vr[0],
+                "color": vr[2] or "N/A",
+                "talla": vr[3] or "N/A",
+                "stock": vr[4]
+            })
+
+        formatted = []
+        for r in rows:
+            ref = r[0]
+            formatted.append({
+                "referencia": ref,
+                "nombre": r[1],
+                "linea": r[2],
+                "sub_linea": r[3] or "GENERAL",
+                "precio_venta": r[4],
+                "imagen": r[5] or "/uploads/default_shoe.png",
+                "total_stock": r[6],
+                "variantes": variants_map.get(ref, [])
+            })
         return formatted
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -481,20 +567,25 @@ def registrar_venta(venta: SaleCreate):
         # Si es parcial, se causa primero como crédito total y luego se registra el abono inmediatamente
         medio_pago_efectivo = venta.medio_pago
         if venta.medio_pago == 'PARCIAL':
-            medio_pago_efectivo = 'CREDITO'
+            medio_final = 'CREDITO'
+        else:
+            medio_final = venta.medio_pago
 
-        ok, msg = sales_logic.procesar_venta(
+        # 4. Procesar en Base de Datos (Atómico)
+        success, res = sales_logic.procesar_venta(
             id_cliente=venta.id_cliente,
             id_usuario=venta.id_usuario_vende,
+            id_vendedor=venta.id_vendedor,
+            medio_pago=medio_final,
             items=items_tuplas,
-            medio_pago=medio_pago_efectivo,
-            observaciones=venta.observaciones or "VENTA POS WEB",
-            num_bolsas=0,
-            id_sucursal=1
+            observaciones=venta.observaciones or "",
+            abono_inicial=venta.abono_inicial,
+            abono_puntos=venta.abono_puntos,
+            id_sucursal=1 # Por defecto
         )
         
-        if not ok:
-            raise HTTPException(status_code=400, detail=msg)
+        if not success:
+            raise HTTPException(status_code=400, detail=res)
             
         # 4. Si fue un pago PARCIAL y tiene abono inicial, procesar abono inmediatamente
         if venta.medio_pago == 'PARCIAL' and venta.abono_inicial > 0:
@@ -508,11 +599,100 @@ def registrar_venta(venta: SaleCreate):
             if not ok_abono:
                 print(f"Error al registrar abono parcial de la venta: {msg_abono}")
                 
-        return {"success": True, "message": msg}
+        return {"success": True, "message": "Venta procesada con éxito", "data": res}
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# =====================================================================
+# MÓDULO CAJA Y DEVOLUCIONES
+# =====================================================================
+
+@app.get("/ventas/caja/estado/{id_usuario}", tags=["Caja"])
+def estado_caja(id_usuario: int):
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, monto_apertura, fecha_apertura FROM cajas_turnos WHERE id_usuario = ? AND estado = 'ABIERTA'", (id_usuario,))
+        row = cursor.fetchone()
+        if row:
+            # Calcular gastos
+            cursor.execute("SELECT SUM(monto) FROM cajas_movimientos WHERE id_caja_turno = ? AND tipo_movimiento = 'EGRESO'", (row['id'],))
+            egresos = cursor.fetchone()[0] or 0.0
+            
+            cursor.execute("SELECT SUM(monto) FROM cajas_movimientos WHERE id_caja_turno = ? AND tipo_movimiento = 'INGRESO'", (row['id'],))
+            ingresos = cursor.fetchone()[0] or 0.0
+            
+            return {
+                "abierta": True, 
+                "id_turno": row['id'], 
+                "monto_apertura": float(row['monto_apertura']), 
+                "fecha_apertura": row['fecha_apertura'],
+                "egresos": float(egresos),
+                "ingresos": float(ingresos)
+            }
+        return {"abierta": False}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ventas/caja/abrir", tags=["Caja"])
+def abrir_caja(body: CajaAbrir):
+    try:
+        ok, msg = sales_logic.abrir_turno_caja(body.id_usuario, body.monto_apertura)
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ventas/caja/cerrar", tags=["Caja"])
+def cerrar_caja(body: CajaCerrar):
+    try:
+        ok, msg = sales_logic.cerrar_turno_caja(body.id_caja_turno, body.monto_declarado, body.observaciones)
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ventas/caja/movimiento", tags=["Caja"])
+def movimiento_caja(body: MovimientoCaja):
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO cajas_movimientos (id_caja_turno, id_usuario, tipo_movimiento, monto, concepto)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (body.id_caja_turno, body.id_usuario, body.tipo_movimiento.upper(), body.monto, body.concepto))
+        conn.commit()
+        return {"success": True, "message": f"{body.tipo_movimiento} registrado correctamente."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ventas/{id_venta}/devolucion", tags=["Ventas POS"])
+def registrar_devolucion_api(id_venta: int, body: DevolucionCreate):
+    try:
+        items_tuple = [(i.id_producto, i.cantidad, i.precio_unitario, i.ext_1, i.ext_2) for i in body.items]
+        ok, msg = sales_logic.registrar_devolucion(id_venta, items_tuple, body.motivo, body.id_usuario)
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
+        return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/ventas/{id_venta}/detalle", tags=["Ventas POS"])
+def obtener_detalle_venta(id_venta: int):
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM ventas_detalle WHERE id_venta = ?", (id_venta,))
+        items = [dict(row) for row in cursor.fetchall()]
+        return items
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/ventas", tags=["Ventas POS"])
 def obtener_ventas():

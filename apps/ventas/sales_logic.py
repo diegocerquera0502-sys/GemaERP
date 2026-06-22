@@ -260,7 +260,7 @@ class SalesLogic:
         return res
 
     # --- PROCESO DE VENTAS POS ---
-    def procesar_venta(self, id_cliente, id_usuario, items, medio_pago='EFECTIVO', observaciones="", num_bolsas=0, id_caja_turno=None, id_sucursal=1):
+    def procesar_venta(self, id_cliente, id_usuario, medio_pago, items, observaciones="", abono_inicial=0.0, num_bolsas=0, id_sucursal=1, id_vendedor=1, abono_puntos=0.0):
         """
         Procesa una venta POS con validación de 5 UVT, arqueo de turnos de caja, resoluciones DIAN
         y cobro a crédito de clientes de manera atómica con partida doble en el PUC.
@@ -271,17 +271,11 @@ class SalesLogic:
         
         try:
             # 1. Validar Turno de Caja Abierto
-            if not id_caja_turno:
-                cursor.execute("SELECT id FROM cajas_turnos WHERE id_usuario = ? AND estado = 'ABIERTA'", (id_usuario,))
-                turno_row = cursor.fetchone()
-                if not turno_row:
-                    raise ValueError("No hay un turno de caja abierto para este usuario. Por favor abra caja primero.")
-                id_caja_turno = turno_row['id']
-            else:
-                cursor.execute("SELECT estado FROM cajas_turnos WHERE id = ?", (id_caja_turno,))
-                turno_row = cursor.fetchone()
-                if not turno_row or turno_row['estado'] == 'CERRADA':
-                    raise ValueError("El turno de caja especificado se encuentra cerrado.")
+            cursor.execute("SELECT id FROM cajas_turnos WHERE id_usuario = ? AND estado = 'ABIERTA'", (id_usuario,))
+            turno_row = cursor.fetchone()
+            if not turno_row:
+                raise ValueError("No hay un turno de caja abierto para este usuario.")
+            id_caja_turno = turno_row['id']
 
             # Determine warehouse (bodega) to download stock from
             cursor.execute("SELECT id FROM bodegas WHERE id_sucursal = ? AND es_virtual = 0 LIMIT 1", (id_sucursal,))
@@ -319,7 +313,7 @@ class SalesLogic:
                 cursor.execute("SELECT nit FROM clientes WHERE id = ?", (id_cliente,))
                 cli_nit = cursor.fetchone()
                 if not cli_nit or cli_nit['nit'] == '222222222222':
-                    raise ValueError(f"Toda venta mayor o igual a 5 UVT (${(5 * self.UVT_VIGENTE):,.2f} COP) requiere la identificación obligatoria del cliente por regulación de la DIAN. No se permite 'CONSUMIDOR FINAL'.")
+                    raise ValueError(f"Toda venta mayor o igual a 5 UVT requiere identificación.")
 
             # 4. Validación y Asignación de Resolución DIAN
             cursor.execute("""
@@ -330,7 +324,7 @@ class SalesLogic:
             """)
             res_dian = cursor.fetchone()
             if not res_dian:
-                raise ValueError("No existe ninguna resolución de facturación DIAN parametrizada activa, o el rango de numeración se ha agotado.")
+                raise ValueError("No existe ninguna resolución de facturación DIAN parametrizada activa.")
             
             id_resolucion = res_dian['id']
             prefijo = res_dian['prefijo']
@@ -345,9 +339,8 @@ class SalesLogic:
             es_credito = 0
             if medio_pago.upper() == 'CREDITO':
                 if id_cliente == 1:
-                    raise ValueError("No está permitido fiar o dar crédito al cliente genérico 'CONSUMIDOR FINAL'.")
+                    raise ValueError("No está permitido fiar al cliente genérico.")
                 
-                # Obtener o crear cupo
                 cursor.execute("SELECT limite_credito, saldo_deuda FROM clientes_creditos WHERE id_cliente = ?", (id_cliente,))
                 cred_row = cursor.fetchone()
                 if not cred_row:
@@ -357,7 +350,7 @@ class SalesLogic:
                     limite, deuda = float(cred_row['limite_credito']), float(cred_row['saldo_deuda'])
                 
                 if deuda + total_neto > limite:
-                    raise ValueError(f"Cupo de crédito excedido. Cupo disponible: ${(limite - deuda):,.2f} | Total Venta: ${total_neto:,.2f}")
+                    raise ValueError(f"Cupo de crédito excedido.")
                 
                 # Actualizar deuda en la base
                 cursor.execute("""
@@ -368,14 +361,14 @@ class SalesLogic:
             # 6. Insertar Cabecera de Venta
             cursor.execute("""
                 INSERT INTO ventas (
-                    id_cliente, id_usuario_vende, total_bruto, total_iva, total_neto, medio_pago, 
+                    id_cliente, id_usuario_vende, id_vendedor, total_bruto, total_iva, total_neto, medio_pago, 
                     observaciones, id_resolucion, prefijo_factura, numero_factura, id_caja_turno, 
                     impuesto_bolsas, impuesto_consumo, es_credito, saldo_pendiente, id_sucursal
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                id_cliente, id_usuario, total_bruto, total_iva, total_neto, medio_pago.upper(), 
-                observaciones.upper(), id_resolucion, prefijo, consecutivo, id_caja_turno,
-                impuesto_bolsas, total_inc_consumo, es_credito, (total_neto if es_credito else 0.0),
+                id_cliente, id_usuario, id_vendedor, total_bruto, total_iva, total_neto, medio_pago.upper(), 
+                observaciones.upper(), id_resolucion, prefijo, consecutivo, id_caja_turno, 
+                impuesto_bolsas, total_inc_consumo, es_credito, (total_neto if es_credito else 0.0), 
                 id_sucursal
             ))
             id_venta = cursor.lastrowid
@@ -427,6 +420,16 @@ class SalesLogic:
                 cursor, id_venta, total_bruto, total_iva, total_neto, 
                 medio_pago, id_cliente, id_usuario, impuesto_bolsas, total_inc_consumo, es_credito
             )
+
+            # 11. Calcular Puntos para el Cliente (1 punto por cada 1000 pesos)
+            if id_cliente != 1:
+                puntos_ganados = int(total_neto // 1000)
+                puntos_usados = int(abono_puntos)
+                cursor.execute("""
+                    UPDATE clientes 
+                    SET puntos = puntos + ? - ?
+                    WHERE id = ?
+                """, (puntos_ganados, puntos_usados, id_cliente))
 
             conn.commit()
             

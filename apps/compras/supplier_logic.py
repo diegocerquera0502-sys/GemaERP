@@ -31,11 +31,15 @@ class SupplierLogic:
         
         return self.db.execute_transaction([(query, params), (query_aud, params_aud)])
 
-    def obtener_proveedores(self, activo=True):
+    def obtener_proveedores(self, activo=None):
         conn = self.db.connect()
         cursor = conn.cursor()
-        query = "SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica FROM proveedores WHERE activo = ?"
-        cursor.execute(query, (1 if activo else 0,))
+        if activo is None:
+            query = "SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo FROM proveedores"
+            cursor.execute(query)
+        else:
+            query = "SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo FROM proveedores WHERE activo = ?"
+            cursor.execute(query, (1 if activo else 0,))
         results = cursor.fetchall()
         conn.close()
         return results

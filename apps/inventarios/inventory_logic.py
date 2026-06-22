@@ -250,3 +250,40 @@ class InventoryLogic:
         finally:
             conn.close()
 
+
+
+    def realizar_traslado(self, id_producto, cantidad, id_bodega_origen, id_bodega_destino, id_usuario, observaciones=""):
+        if id_bodega_origen == id_bodega_destino:
+            return False, "Bodega de origen y destino no pueden ser la misma."
+        if cantidad <= 0:
+            return False, "Cantidad debe ser mayor a 0."
+            
+        conn = self.db.connect()
+        cursor = conn.cursor()
+        try:
+            # 1. Validar stock origen
+            cursor.execute("SELECT cantidad FROM existencias WHERE id_producto = ? AND id_bodega = ?", (id_producto, id_bodega_origen))
+            stock_origen = cursor.fetchone()
+            if not stock_origen or stock_origen['cantidad'] < cantidad:
+                raise ValueError("Stock insuficiente en la bodega de origen.")
+                
+            cursor.execute("SELECT costo_promedio FROM productos WHERE id = ?", (id_producto,))
+            costo_u = cursor.fetchone()['costo_promedio']
+            
+            # 2. Registrar Salida
+            self.registrar_movimiento(id_producto, id_bodega_origen, 'SALIDA', cantidad, costo_u, 'TRASLADO', f"Traslado a Bodega {id_bodega_destino}: {observaciones}", cursor)
+            
+            # 3. Registrar Entrada
+            self.registrar_movimiento(id_producto, id_bodega_destino, 'ENTRADA', cantidad, costo_u, 'TRASLADO', f"Traslado desde Bodega {id_bodega_origen}: {observaciones}", cursor)
+            
+            # 4. Auditoría
+            cursor.execute("INSERT INTO auditoria (tabla_afectada, accion, id_usuario, datos_nuevos) VALUES (?, ?, ?, ?)",
+                ('existencias', 'TRASLADO', id_usuario, f"Prod:{id_producto} | Cant:{cantidad} | Org:{id_bodega_origen} -> Dest:{id_bodega_destino}"))
+                
+            conn.commit()
+            return True, "Traslado realizado con éxito."
+        except Exception as e:
+            conn.rollback()
+            return False, str(e)
+        finally:
+            conn.close()

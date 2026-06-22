@@ -1,3 +1,22 @@
+
+// =========================================================
+// FORZAR MAYÚSCULAS EN TODOS LOS INPUTS (Requerimiento UX)
+// =========================================================
+document.addEventListener('input', function (e) {
+    // Solo aplicar a inputs de texto y textareas (ignorar passwords, emails, numbers)
+    if ((e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'search')) || e.target.tagName === 'TEXTAREA') {
+        const start = e.target.selectionStart;
+        const end = e.target.selectionEnd;
+        e.target.value = e.target.value.toUpperCase();
+        // Restaurar cursor para no interrumpir la escritura
+        if (e.target.type !== 'number' && e.target.type !== 'email') {
+            try {
+                e.target.setSelectionRange(start, end);
+            } catch(err) {}
+        }
+    }
+});
+
 // =====================================================================
 // LÓGICA DE CLIENTE WEB - APIShoes
 // Conexión con FastAPI Backend (http://127.0.0.1:8000)
@@ -24,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
     checkLoginStatus();
     checkApiConnection();
+    populateFixedCatalogs();
 });
 
 // COMPROBACIÓN DE CONEXIÓN CON BACKEND API
@@ -71,6 +91,13 @@ async function apiFetch(endpoint, options = {}) {
         ...options.headers,
         ...getAuthHeaders()
     };
+    
+    // Si estamos en MODO DEMO, simulamos un fallo de red para que el sistema 
+    // recaiga en los datos de prueba (mock) y no intente conectarse al backend real 
+    // que rechazaría el token falso y cerraría la sesión.
+    if (localStorage.getItem('apishoes_token') === 'mock_token_demo') {
+        throw new Error("Modo Demo Activo - Simulación de desconexión.");
+    }
     
     try {
         const response = await fetch(`${API_URL}${endpoint}`, options);
@@ -169,6 +196,7 @@ async function initApp() {
     currentDateEl.innerText = new Date().toLocaleDateString('es-ES', options).toUpperCase();
     
     await loadProducts();
+                loadInventoryMatrix();
     await loadCustomers();
     
     const userStr = localStorage.getItem('apishoes_user');
@@ -199,6 +227,7 @@ function setupNavigation() {
             
             if (targetTab === 'inventario') {
                 loadProducts();
+                loadInventoryMatrix();
             } else if (targetTab === 'proveedores') {
                 loadSuppliers();
             } else if (targetTab === 'clientes') {
@@ -228,6 +257,7 @@ async function loadProducts() {
     } catch (e) {
         loadMockProducts();
     }
+    setupMobileWizard();
     renderCatalog();
     renderInventoryTable();
 }
@@ -340,14 +370,19 @@ function renderCatalog(filteredList = null) {
         const card = document.createElement('div');
         card.className = `product-card ${isOutOfStock ? 'out-of-stock' : ''}`;
         if (isOutOfStock) {
-            card.style.opacity = '0.5';
-            card.style.pointerEvents = 'none';
+            /* card.style.opacity = '0.5'; card.style.pointerEvents = 'none'; // REMOVIDO PARA PERMITIR VENTA SIN STOCK */
         }
         
-        const imgUrl = p.imagen ? `${API_URL}${p.imagen}` : `${API_URL}/uploads/default_shoe.png`;
+        let imgHtml = '';
+        if (p.imagen && localStorage.getItem('apishoes_token') !== 'mock_token_demo') {
+            imgHtml = `<div class="product-card-img" style="background-image: url('${API_URL}${p.imagen}'); height: 110px; background-size: cover; background-position: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.05);">`;
+        } else {
+            imgHtml = `<div class="product-card-img" style="height: 110px; background-color: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.1);">
+                            <i class="fa-solid fa-shoe-prints" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>`;
+        }
         
         card.innerHTML = `
-            <div class="product-card-img" style="background-image: url('${imgUrl}'); height: 110px; background-size: cover; background-position: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.05);">
+            ${imgHtml}
                 <span class="product-ref" style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); color: white; padding: 2px 4px; border-radius: 4px; font-size: 9px; align-self: auto; flex-shrink: 0; font-weight: 600;">${p.referencia}</span>
             </div>
             <span class="product-brand" style="font-size: 9px; text-transform: uppercase; color: var(--secondary); font-weight: 700; display: block; margin-bottom: -4px; letter-spacing: 0.5px;">${p.sub_linea || 'GENERAL'}</span>
@@ -373,27 +408,40 @@ function renderCatalog(filteredList = null) {
     });
 }
 
-function renderInventoryTable() {
+
+// MATRIX INVENTORY
+let matrixProducts = [];
+
+async function loadInventoryMatrix() {
+    try {
+        const response = await apiFetch('/productos/matriz');
+        if (response.ok) {
+            matrixProducts = await response.json();
+            renderMatrixInventoryTable();
+        }
+    } catch (e) {
+        console.error("Error loading matrix:", e);
+    }
+}
+
+function renderMatrixInventoryTable() {
     const tbody = document.getElementById('inventory-table-body');
+    if (!tbody) return;
     tbody.innerHTML = '';
 
-    products.forEach(p => {
-        const isLow = p.stock_actual <= 3;
+    matrixProducts.forEach(p => {
+        const isLow = p.total_stock <= 3;
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>${p.sku}</strong></td>
-            <td>${p.referencia}</td>
+            <td><strong>${p.referencia}</strong></td>
             <td>${p.nombre}</td>
-            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.color}</span></td>
-            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.talla}</span></td>
-            <td><span class="badge ${isLow ? 'low-stock' : ''}">${p.stock_actual} pares</span></td>
+            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.linea}</span></td>
+            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.total_stock} pares</span></td>
             <td><strong>$ ${p.precio_venta.toLocaleString()}</strong></td>
-            <td>${p.porcentaje_iva}%</td>
-            <td><span class="badge">${p.stock_actual > 0 ? 'ACTIVO' : 'AGOTADO'}</span></td>
-            <td class="admin-only-col">
-                <button class="action-btn-danger" onclick="desactivarProducto(${p.id})" title="Desactivar Zapato">
-                    <i class="fa-solid fa-trash-can"></i>
+            <td class="admin-only-col" style="display:flex; gap: 8px;">
+                <button class="action-btn-primary" onclick="openMatrixModal('${p.referencia}')" title="Ver Matriz" style="margin: 0; padding: 4px 8px; font-size: 12px; background: var(--primary);">
+                    <i class="fa-solid fa-grid-2"></i> Matriz
                 </button>
             </td>
         `;
@@ -402,22 +450,223 @@ function renderInventoryTable() {
     applyTableRBAC();
 }
 
+function openMatrixModal(referencia) {
+    const p = matrixProducts.find(x => x.referencia === referencia);
+    if (!p) return;
+    
+    document.getElementById('matrix-img').src = p.imagen ? `${API_URL}${p.imagen}` : `${API_URL}/uploads/default_shoe.png`;
+    document.getElementById('matrix-title').innerText = p.nombre;
+    document.getElementById('matrix-ref').innerText = `Ref: ${p.referencia} | Línea: ${p.linea}`;
+    document.getElementById('matrix-price').innerText = `$ ${p.precio_venta.toLocaleString()}`;
+    
+    // Build matrix
+    const tallas = [...new Set(p.variantes.map(v => v.talla))].sort();
+    const colores = [...new Set(p.variantes.map(v => v.color))].sort();
+    
+    const thead = document.querySelector('#modal-matrix-overlay thead tr');
+    thead.innerHTML = `<th>Color / Talla</th>` + tallas.map(t => `<th>${t}</th>`).join('');
+    
+    const tbody = document.getElementById('matrix-table-body');
+    tbody.innerHTML = '';
+    
+    colores.forEach(c => {
+        let row = `<tr><td><strong>${c}</strong></td>`;
+        tallas.forEach(t => {
+            const v = p.variantes.find(x => x.color === c && x.talla === t);
+            if (v) {
+                row += `<td><span class="badge ${v.stock > 0 ? 'badge-active' : 'badge-inactive'}">${v.stock}</span></td>`;
+            } else {
+                row += `<td>-</td>`;
+            }
+        });
+        row += `</tr>`;
+        tbody.innerHTML += row;
+    });
+    
+    document.getElementById('modal-matrix-overlay').classList.add('active');
+}
+
+document.getElementById('btn-close-matrix-modal')?.addEventListener('click', () => {
+    document.getElementById('modal-matrix-overlay').classList.remove('active');
+});
+
+
+// EVENT LISTENERS PARA FILTROS
+document.getElementById('filter-inv-text')?.addEventListener('input', renderInventoryTable);
+    document.getElementById('filter-inv-marca')?.addEventListener('change', renderInventoryTable);
+document.getElementById('filter-inv-linea')?.addEventListener('change', renderInventoryTable);
+document.getElementById('filter-inv-stock')?.addEventListener('change', renderInventoryTable);
+
+function renderInventoryTable() {
+    const tbody = document.getElementById('inventory-table-body');
+    if(!tbody) return;
+    tbody.innerHTML = '';
+
+    // Obtener valores de los filtros
+    
+    const textFilter = (document.getElementById('filter-inv-text')?.value || '').toLowerCase();
+    const marcaFilter = (document.getElementById('filter-inv-marca')?.value || '').toUpperCase();
+
+    const lineaFilter = (document.getElementById('filter-inv-linea')?.value || '').toUpperCase();
+    const stockFilter = document.getElementById('filter-inv-stock')?.value || '';
+
+    // Agrupar productos por Referencia (Matrix Grouping)
+    const groupedProducts = {};
+    
+    products.forEach(p => {
+        const ref = p.referencia || p.sku || 'SIN-REF';
+        if (!groupedProducts[ref]) {
+            groupedProducts[ref] = {
+                referencia: ref,
+                nombre: p.nombre,
+                linea: p.linea || 'ZAPATOS',
+                marca: p.sub_linea || '',
+                precio_venta: p.precio_venta,
+                stock_total: 0,
+                activos: 0,
+                variantes: []
+            };
+        }
+        groupedProducts[ref].stock_total += p.stock_actual;
+        if(p.activo) groupedProducts[ref].activos++;
+        groupedProducts[ref].variantes.push(p);
+    });
+
+    const groupedArray = Object.values(groupedProducts);
+
+    // Filtrar la matriz agrupada
+    const filteredArray = groupedArray.filter(g => {
+        
+        // Filtro de Marca
+        if (marcaFilter && g.marca.toUpperCase() !== marcaFilter) {
+            return false;
+        }
+        // Filtro de Texto (Busca en ref o nombre)
+
+        if (textFilter && !g.referencia.toLowerCase().includes(textFilter) && !g.nombre.toLowerCase().includes(textFilter)) {
+            return false;
+        }
+        // Filtro de Línea
+        if (lineaFilter && g.linea.toUpperCase() !== lineaFilter) {
+            return false;
+        }
+        // Filtro de Stock
+        if (stockFilter === 'con_stock' && g.stock_total <= 0) return false;
+        if (stockFilter === 'bajo_stock' && (g.stock_total <= 0 || g.stock_total > 3)) return false;
+        if (stockFilter === 'sin_stock' && g.stock_total > 0) return false;
+
+        return true;
+    });
+
+    // Renderizar
+    filteredArray.forEach(g => {
+        const isLow = g.stock_total <= 3 && g.stock_total > 0;
+        const isOut = g.stock_total === 0;
+        
+        let stockBadgeClass = 'badge-active';
+        if (isLow) stockBadgeClass = 'badge-warning';
+        if (isOut) stockBadgeClass = 'badge-inactive';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${g.referencia}</strong></td>
+            <td>${g.nombre}</td>
+            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
+            <td><span class="badge ${stockBadgeClass}">${g.stock_total} pares</span></td>
+            <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
+            <td class="admin-only-col" style="display:flex; justify-content: center; gap: 8px;">
+                <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula de Tallas y Colores" style="padding: 6px 12px; font-size: 12px; background: var(--primary);">
+                    <i class="fa-solid fa-table-cells"></i> Matriz
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+    
+    // Si no hay resultados
+    if (filteredArray.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
+    }
+
+    applyTableRBAC();
+}
+
+// LOGICA DEL MODAL DE MATRIZ
+function verMatriz(referencia) {
+    // Buscar todas las variantes que coinciden con esta referencia
+    const variantes = products.filter(p => (p.referencia || p.sku) === referencia);
+    if(variantes.length === 0) return alert("No se encontraron variantes para " + referencia);
+    
+    // Encontrar colores únicos y tallas únicas
+    const coloresMap = new Set();
+    const tallasMap = new Set();
+    variantes.forEach(v => {
+        coloresMap.add(v.color || 'Unico');
+        tallasMap.add(v.talla || 'Unica');
+    });
+    
+    const colores = Array.from(coloresMap).sort();
+    const tallas = Array.from(tallasMap).sort((a,b) => parseFloat(a) - parseFloat(b)); // Sort numéricamente si son números
+    
+    // Crear tabla matricial
+    let html = `<table class="app-table" style="margin-top: 16px;">
+                    <thead>
+                        <tr>
+                            <th>Color \ Talla</th>`;
+    tallas.forEach(t => { html += `<th>${t}</th>`; });
+    html += `           </tr>
+                    </thead>
+                    <tbody>`;
+                    
+    colores.forEach(c => {
+        html += `<tr><td><strong>${c}</strong></td>`;
+        tallas.forEach(t => {
+            const v = variantes.find(x => (x.color || 'Unico') === c && (x.talla || 'Unica') === t);
+            if(v) {
+                const isLow = v.stock_actual <= 3 && v.stock_actual > 0;
+                const badge = isLow ? 'badge-warning' : (v.stock_actual === 0 ? 'badge-inactive' : 'badge-active');
+                html += `<td>
+                            <div style="display:flex; flex-direction:column; align-items:center; gap: 4px;">
+                                <span class="badge ${badge}">${v.stock_actual}</span>
+                                <div style="display:flex; gap: 4px;">
+                                    <button class="action-btn-primary" onclick="loadKardex(${v.id}, '${v.nombre.replace(/'/g, "\'")}', '${v.sku}', ${v.stock_actual})" title="Kardex" style="padding: 2px 6px; font-size: 10px;"><i class="fa-solid fa-list"></i></button>
+                                </div>
+                            </div>
+                         </td>`;
+            } else {
+                html += `<td style="color: var(--border-color); text-align:center;">-</td>`;
+            }
+        });
+        html += `</tr>`;
+    });
+    
+    html += `</tbody></table>`;
+    
+    document.getElementById('matriz-content').innerHTML = html;
+    document.getElementById('matriz-title').innerText = `Matriz de Inventario: ${referencia}`;
+    document.getElementById('modal-matriz-overlay').classList.add('active');
+}
+
 function renderSuppliersTable(suppliers) {
     const tbody = document.getElementById('suppliers-table-body');
     tbody.innerHTML = '';
     
-    suppliers.forEach(s => {
+    suppliers.forEach(p => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>${s.nit}</strong></td>
-            <td>${s.razon_social}</td>
-            <td>${s.telefono || '-'}</td>
-            <td>${s.email || '-'}</td>
-            <td>${s.ciudad || '-'}</td>
-            <td>${s.lead_time_dias} días</td>
-            <td class="admin-only-col">
-                <button class="action-btn-danger" onclick="desactivarProveedor(${s.id})" title="Desactivar Proveedor">
-                    <i class="fa-solid fa-trash-can"></i>
+            <td><strong>${p.nit}</strong></td>
+            <td><strong>${p.razon_social}</strong></td>
+            <td>${p.telefono || '-'}</td>
+            <td>${p.email || '-'}</td>
+            <td>${p.ciudad || '-'}</td>
+            <td>${p.lead_time_dias} días</td>
+            <td><span class="badge ${p.activo ? 'badge-active' : 'badge-inactive'}">${p.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+            <td class="admin-only-col" style="display:flex; gap: 8px;">
+                <button class="action-btn-primary" onclick="editarProveedor(${p.id}, '${p.nit}', '${p.razon_social}', '${p.telefono}', '', '', '${p.ciudad}', ${p.lead_time_dias})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
+                <button class="action-btn-danger" onclick="desactivarProveedor(${p.id}, ${p.activo})" title="Cambiar Estado" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                    <i class="fa-solid fa-power-off"></i>
                 </button>
             </td>
         `;
@@ -428,13 +677,19 @@ function renderSuppliersTable(suppliers) {
 
 function renderCustomersTable(customers) {
     const tbody = document.getElementById('customers-table-body');
+    if (!tbody) return;
     tbody.innerHTML = '';
     
     customers.forEach(c => {
         const tr = document.createElement('tr');
         const deleteButton = c.id === 1 ? '' : `
-            <button class="action-btn-danger" onclick="desactivarCliente(${c.id})" title="Desactivar Cliente">
-                <i class="fa-solid fa-trash-can"></i>
+            <button class="action-btn-danger" onclick="desactivarCliente(${c.id}, ${c.activo})" title="Cambiar Estado" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                <i class="fa-solid fa-power-off"></i>
+            </button>
+        `;
+        const editButton = c.id === 1 ? '' : `
+            <button class="action-btn-primary" onclick="editarCliente(${c.id}, '${c.nit}', '${c.nombre}', '${c.telefono}', '${c.email}', '${c.ciudad}', '${c.direccion}')" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                <i class="fa-solid fa-pen"></i>
             </button>
         `;
         tr.innerHTML = `
@@ -443,8 +698,9 @@ function renderCustomersTable(customers) {
             <td>${c.telefono || '-'}</td>
             <td>${c.email || '-'}</td>
             <td>${c.ciudad || '-'}</td>
-            <td>${c.fecha_creacion ? new Date(c.fecha_creacion).toLocaleDateString() : '-'}</td>
-            <td class="admin-only-col">
+            <td><span class="badge ${c.activo ? 'badge-active' : 'badge-inactive'}">${c.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+            <td class="admin-only-col" style="display:flex; gap: 8px;">
+                ${editButton}
                 ${deleteButton}
             </td>
         `;
@@ -483,10 +739,7 @@ function addToCart(product) {
     const existIdx = cart.findIndex(it => it.id === product.id);
     
     if (existIdx > -1) {
-        if (cart[existIdx].qty + 1 > product.stock_actual) {
-            alert(`No puedes vender más de ${product.stock_actual} unidades de este zapato (stock máximo alcanzado).`);
-            return;
-        }
+        /* Límite de stock removido */
         cart[existIdx].qty += 1;
     } else {
         cart.push({
@@ -572,10 +825,7 @@ window.updateQty = (idx, delta) => {
         return;
     }
     
-    if (prod && item.qty + delta > prod.stock_actual) {
-        alert(`No hay stock suficiente. Máximo disponible: ${prod.stock_actual} pares.`);
-        return;
-    }
+    /* Límite de stock removido */
     
     item.qty += delta;
     renderCart();
@@ -591,9 +841,22 @@ function setupEventListeners() {
     // FORMULARIO DE LOGIN
     document.getElementById('form-login').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('login-username').value;
-        const password = document.getElementById('login-password').value;
+        const username = document.getElementById('login-username').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value.trim().toLowerCase();
         
+        // MODO DEMO PARA NETLIFY (Frontend estático)
+        if (username.toLowerCase() === 'demo' && password.toLowerCase() === 'demo') {
+            const mockUser = { id: 1, username: 'demo', nombre: 'Modo Demo', rol: 'ADMIN' };
+            localStorage.setItem('apishoes_token', 'mock_token_demo');
+            localStorage.setItem('apishoes_user', JSON.stringify(mockUser));
+            document.getElementById('login-screen').classList.remove('active');
+            document.getElementById('form-login').reset();
+            applyRBAC(mockUser.rol);
+            await initApp();
+            alert('¡Bienvenido al Modo DEMO! Al estar en Netlify, estás operando con datos locales y algunas funciones de guardado no estarán disponibles.');
+            return;
+        }
+
         try {
             const response = await fetch(`${API_URL}/auth/login`, {
                 method: 'POST',
@@ -741,6 +1004,7 @@ function setupEventListeners() {
                 alert('¡Zapato registrado con éxito en la base de datos!');
                 closeShoeModal();
                 loadProducts();
+                loadInventoryMatrix();
             } else {
                 const data = await response.json();
                 alert(`Error: ${data.detail}`);
@@ -761,7 +1025,7 @@ function setupEventListeners() {
             if (filterVal === 'all') {
                 renderCatalog(products);
             } else {
-                const filtered = products.filter(p => p.linea === filterVal);
+                const filtered = products.filter(p => (p.linea || '').toUpperCase() === filterVal.toUpperCase());
                 renderCatalog(filtered);
             }
         });
@@ -780,35 +1044,41 @@ function setupEventListeners() {
     
     document.getElementById('btn-close-customer-modal').addEventListener('click', closeCustomerModal);
     document.getElementById('btn-cancel-customer').addEventListener('click', closeCustomerModal);
-
     document.getElementById('form-add-customer').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const nit = document.getElementById('customer-nit').value;
-        const nombre = document.getElementById('customer-name').value.toUpperCase();
-        const telefono = document.getElementById('customer-phone').value;
-        const email = document.getElementById('customer-email').value;
-        const direccion = document.getElementById('customer-address').value;
-        const ciudad = document.getElementById('customer-city').value;
-
-        try {
-            const response = await apiFetch('/clientes', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nit, nombre, telefono, email, direccion, ciudad })
-            });
-
-            if (response.ok) {
-                alert('Cliente registrado con éxito.');
-                closeCustomerModal();
-                loadCustomers();
-            } else {
-                const data = await response.json();
-                alert(`Error: ${data.detail}`);
-            }
-        } catch (err) {
-            alert('Error de conexión.');
+    e.preventDefault();
+    const id = document.getElementById('customer-id').value;
+    const body = {
+        nit: document.getElementById('customer-nit').value,
+        nombre: document.getElementById('customer-name').value,
+        telefono: document.getElementById('customer-phone').value,
+        email: document.getElementById('customer-email').value,
+        direccion: document.getElementById('customer-address').value,
+        ciudad: document.getElementById('customer-city').value
+    };
+    try {
+        let url = '/clientes';
+        let method = 'POST';
+        if (id) {
+            alert("La edición de clientes completa no está implementada en backend en esta iteración. Pero se puede inactivar.");
+            return;
         }
-    });
+        const response = await apiFetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        if (response.ok) {
+            alert('Cliente registrado.');
+            closeCustomerModal();
+            loadClientes();
+        } else {
+            const err = await response.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (err) {
+        alert('Error al registrar cliente.');
+    }
+});
 
     // MODAL REGISTRO PROVEEDOR
     const modalAddSupplier = document.getElementById('modal-add-supplier-overlay');
@@ -823,26 +1093,33 @@ function setupEventListeners() {
     
     document.getElementById('btn-close-supplier-modal').addEventListener('click', closeSupplierModal);
     document.getElementById('btn-cancel-supplier').addEventListener('click', closeSupplierModal);
-
     document.getElementById('form-add-supplier').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const nit = document.getElementById('supplier-nit').value;
-        const razon_social = document.getElementById('supplier-name').value.toUpperCase();
-        const telefono = document.getElementById('supplier-phone').value;
-        const email = document.getElementById('supplier-email').value;
-        const direccion = document.getElementById('supplier-address').value;
-        const ciudad = document.getElementById('supplier-city').value;
-        const lead_time_dias = parseInt(document.getElementById('supplier-leadtime').value) || 3;
-
+        const id = document.getElementById('supplier-id').value;
+        const body = {
+            nit: document.getElementById('supplier-nit').value,
+            razon_social: document.getElementById('supplier-name').value.toUpperCase(),
+            telefono: document.getElementById('supplier-phone').value,
+            email: document.getElementById('supplier-email').value,
+            direccion: document.getElementById('supplier-address').value,
+            ciudad: document.getElementById('supplier-city').value,
+            lead_time_dias: parseInt(document.getElementById('supplier-leadtime').value) || 3
+        };
         try {
-            const response = await apiFetch('/proveedores', {
-                method: 'POST',
+            let url = '/proveedores';
+            let method = 'POST';
+            if (id) {
+                alert("La edición de proveedores completa no está implementada en backend en esta iteración. Pero se puede inactivar.");
+                return;
+            }
+            const response = await apiFetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nit, razon_social, telefono, email, direccion, ciudad, lead_time_dias })
+                body: JSON.stringify(body)
             });
 
             if (response.ok) {
-                alert('Proveedor registrado con éxito.');
+                alert('Proveedor guardado con éxito.');
                 closeSupplierModal();
                 loadSuppliers();
             } else {
@@ -1090,6 +1367,7 @@ window.desactivarProducto = async (id) => {
             if (response.ok) {
                 alert('Producto desactivado correctamente.');
                 loadProducts();
+                loadInventoryMatrix();
             } else {
                 const err = await response.json();
                 alert(`Error: ${err.detail}`);
@@ -1295,6 +1573,7 @@ document.getElementById('form-add-adjustment').addEventListener('submit', async 
             adjLines = [];
             loadAdjustments();
             loadProducts();
+                loadInventoryMatrix();
         } else {
             const err = await response.json();
             alert(`Error: ${err.detail}`);
@@ -1787,6 +2066,7 @@ document.getElementById('form-add-entry').addEventListener('submit', async (e) =
             entryLines = [];
             loadPurchases();
             loadProducts();
+                loadInventoryMatrix();
         } else {
             const err = await response.json();
             alert(`Error: ${err.detail}`);
@@ -1844,9 +2124,12 @@ function renderUsersTable(users) {
             <td>${u.id}</td>
             <td><strong>${u.username}</strong></td>
             <td>${u.nombre}</td>
-            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${u.rol}</span></td>
-            <td><span class="badge">${u.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
-            <td class="admin-only-col">
+            <td><span class="badge badge-role">${u.rol}</span></td>
+            <td><span class="badge ${u.activo ? 'badge-active' : 'badge-inactive'}">${u.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+            <td class="admin-only-col" style="display:flex; gap: 8px;">
+                <button class="action-btn-primary" onclick="editarUsuario(${u.id}, '${u.username}', '${u.nombre}', '${u.rol}')" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
                 ${deleteButton}
             </td>
         `;
@@ -1873,38 +2156,38 @@ window.desactivarUsuario = async (id) => {
     }
 };
 
-document.getElementById('btn-add-user').addEventListener('click', () => {
-    document.getElementById('form-add-user-inner').reset();
-    document.getElementById('modal-add-user-overlay').classList.add('active');
-});
-
-const closeUserModal = () => {
-    document.getElementById('modal-add-user-overlay').classList.remove('active');
-};
-document.getElementById('btn-close-user-modal').addEventListener('click', closeUserModal);
-document.getElementById('btn-cancel-user').addEventListener('click', closeUserModal);
-
 document.getElementById('form-add-user-inner').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const id = document.getElementById('user-id').value;
     const username = document.getElementById('user-username').value;
     const password = document.getElementById('user-password').value;
     const nombre = document.getElementById('user-fullname').value;
     const rol = document.getElementById('user-role').value;
     
-    if (password.length < 4) {
+    if (!id && password.length < 4) {
         alert('La contraseña debe tener al menos 4 caracteres.');
         return;
     }
     
     try {
-        const response = await apiFetch('/usuarios', {
-            method: 'POST',
+        let url = '/usuarios';
+        let method = 'POST';
+        let body = { username, password, nombre, rol };
+
+        if (id) {
+            url = `/usuarios/${id}`;
+            method = 'PUT';
+            body = { username, password, nombre, rol, activo: true };
+        }
+
+        const response = await apiFetch(url, {
+            method: method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password, nombre, rol })
+            body: JSON.stringify(body)
         });
         
         if (response.ok) {
-            alert('Usuario asesor registrado con éxito.');
+            alert('Usuario asesor guardado con éxito.');
             closeUserModal();
             loadUsers();
         } else {
@@ -1915,6 +2198,34 @@ document.getElementById('form-add-user-inner').addEventListener('submit', async 
         alert('Error de conexión.');
     }
 });
+
+// Edit function for Users
+window.editarUsuario = (id, username, nombre, rol) => {
+    document.getElementById('user-id').value = id;
+    document.getElementById('user-username').value = username;
+    document.getElementById('user-password').value = '';
+    document.getElementById('user-password').placeholder = 'Dejar vacío para no cambiar';
+    document.getElementById('user-password').removeAttribute('required');
+    document.getElementById('user-fullname').value = nombre;
+    document.getElementById('user-role').value = rol;
+    document.getElementById('modal-user-title').textContent = 'Editar Usuario';
+    document.getElementById('modal-add-user-overlay').classList.add('active');
+};
+
+document.getElementById('btn-add-user').addEventListener('click', () => {
+    document.getElementById('form-add-user-inner').reset();
+    document.getElementById('user-id').value = '';
+    document.getElementById('user-password').setAttribute('required', 'true');
+    document.getElementById('user-password').placeholder = 'Mínimo 4 caracteres';
+    document.getElementById('modal-user-title').textContent = 'Registrar Nuevo Usuario / Asesor';
+    document.getElementById('modal-add-user-overlay').classList.add('active');
+});
+
+const closeUserModal = () => {
+    document.getElementById('modal-add-user-overlay').classList.remove('active');
+};
+document.getElementById('btn-close-user-modal').addEventListener('click', closeUserModal);
+document.getElementById('btn-cancel-user').addEventListener('click', closeUserModal);
 
 
 // --- REPORTES DETALLADOS POR ASESOR ---
@@ -1976,4 +2287,892 @@ async function loadVentasRecientes() {
     } catch (e) {
         console.error('Error al cargar últimas ventas:', e);
     }
+}
+
+// --- KARDEX (MOVIMIENTOS) ---
+async function loadKardex(productId, productName, sku, stock) {
+    document.getElementById('kardex-item-name').textContent = 'Producto: ' + productName;
+    document.getElementById('kardex-item-sku').textContent = 'SKU: ' + sku;
+    document.getElementById('kardex-item-stock').innerHTML = `<strong>Stock Actual:</strong> ${stock}`;
+    
+    document.getElementById('modal-kardex-overlay').classList.add('active');
+    
+    try {
+        const response = await apiFetch(`/productos/${productId}/movimientos`);
+        if (response.ok) {
+            const data = await response.json();
+            const tbody = document.getElementById('kardex-table-body');
+            tbody.innerHTML = '';
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No hay movimientos registrados.</td></tr>';
+                return;
+            }
+            
+            data.forEach(mov => {
+                const tr = document.createElement('tr');
+                let colorClass = mov.tipo === 'ENTRADA' ? 'color: var(--success); font-weight: bold;' : 'color: var(--danger); font-weight: bold;';
+                tr.innerHTML = `
+                    <td>${new Date(mov.fecha).toLocaleString()}</td>
+                    <td style="${colorClass}">${mov.tipo}</td>
+                    <td>${mov.documento || '-'}</td>
+                    <td>${mov.numero_doc || '-'}</td>
+                    <td>${mov.cantidad}</td>
+                    <td>$ ${mov.costo_unitario.toLocaleString()}</td>
+                    <td><strong>${mov.saldo_cantidad}</strong></td>
+                    <td>${mov.observaciones}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    } catch (e) {
+        alert('Error al cargar movimientos.');
+    }
+}
+
+document.getElementById('btn-close-kardex-modal').addEventListener('click', () => {
+    document.getElementById('modal-kardex-overlay').classList.remove('active');
+});
+
+// --- MAESTROS: DOCUMENTOS ---
+async function loadDocumentos() {
+    try {
+        // Obtenemos ventas y compras
+        const [resVentas, resEntradas] = await Promise.all([
+            apiFetch('/ventas'),
+            apiFetch('/compras/entradas')
+        ]);
+        
+        let docs = [];
+        if (resVentas.ok) {
+            const ventas = await resVentas.json();
+            ventas.forEach(v => {
+                docs.push({
+                    tipo: 'POS',
+                    numero: `${v.prefijo}-${v.numero}`,
+                    fecha: v.fecha,
+                    tercero: v.cliente,
+                    total: v.total,
+                    info: `Estado DIAN: ${v.estado_dian}`
+                });
+            });
+        }
+        
+        if (resEntradas.ok) {
+            const entradas = await resEntradas.json();
+            entradas.forEach(e => {
+                docs.push({
+                    tipo: 'ENT',
+                    numero: e.numero_factura_prov || `ENT-${e.id}`,
+                    fecha: e.fecha_entrada,
+                    tercero: `Bodega ${e.id_bodega}`,
+                    total: e.costo_total,
+                    info: `OC Ref: ${e.id_orden_compra || 'Sin OC'}`
+                });
+            });
+        }
+        
+        docs.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+        
+        const tbody = document.getElementById('docs-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (docs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No hay documentos registrados.</td></tr>';
+            return;
+        }
+        
+        docs.forEach(doc => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><span class="badge badge-role">${doc.tipo}</span></td>
+                <td><strong>${doc.numero}</strong></td>
+                <td>${new Date(doc.fecha).toLocaleString()}</td>
+                <td>${doc.tercero}</td>
+                <td>
+                    <div>$ ${doc.total.toLocaleString()}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${doc.info}</div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+        
+    } catch (e) {
+        console.error('Error al cargar documentos', e);
+    }
+}
+
+// --- MAESTROS: CARACTERISTICAS ---
+async function loadCaracteristicas() {
+    try {
+        const response = await apiFetch('/maestros/caracteristicas');
+        if (response.ok) {
+            const data = await response.json();
+            document.getElementById('count-bodegas').textContent = `${data.bodegas.length} bodegas registradas`;
+            document.getElementById('count-unidades').textContent = `${data.unidades.length} unidades registradas`;
+            document.getElementById('count-sucursales').textContent = `${data.sucursales.length} sucursales registradas`;
+        }
+    } catch (e) {
+        console.error('Error al cargar caracteristicas', e);
+    }
+}
+
+// Cargar cosas extra cuando se cambian los tabs
+const navItemsAppJS = document.querySelectorAll('.nav-item');
+navItemsAppJS.forEach(item => {
+    item.addEventListener('click', (e) => {
+        const tabId = item.getAttribute('data-tab');
+        if (tabId === 'documentos') {
+            loadDocumentos();
+        } else if (tabId === 'traslados') {
+            loadTrasladosTab();
+        } else if (tabId === 'caracteristicas') {
+            loadCaracteristicas();
+        }
+    });
+});
+
+
+// --- FUNCIONES EXTRA (Edit & Delete) ---
+window.desactivarCliente = async (id, isActive) => {
+    const newState = !isActive;
+    const action = newState ? 'activar' : 'inactivar';
+    if (!confirm(`¿Estás seguro de ${action} este cliente?`)) return;
+    try {
+        const response = await apiFetch(`/clientes/${id}/estado`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activo: newState })
+        });
+        if (response.ok) {
+            alert(`Cliente ${action}do con éxito.`);
+            if (typeof loadClientes === 'function') loadClientes();
+            if (typeof loadCustomers === 'function') loadCustomers();
+        } else {
+            alert('Error al cambiar estado.');
+        }
+    } catch (e) {
+        alert('Error de conexión.');
+    }
+};
+
+window.editarCliente = (id, nit, nombre, telefono, email, ciudad, direccion) => {
+    document.getElementById('customer-id').value = id;
+    document.getElementById('customer-nit').value = nit;
+    document.getElementById('customer-name').value = nombre;
+    document.getElementById('customer-phone').value = telefono;
+    document.getElementById('customer-email').value = email;
+    document.getElementById('customer-city').value = ciudad;
+    document.getElementById('customer-address').value = direccion;
+    document.getElementById('modal-customer-title').textContent = 'Ver Cliente (Edición Backend en Próx Iteración)';
+    document.getElementById('modal-add-customer-overlay').classList.add('active');
+};
+
+window.desactivarProveedor = async (id, isActive) => {
+    const newState = !isActive;
+    const action = newState ? 'activar' : 'inactivar';
+    if (!confirm(`¿Estás seguro de ${action} este proveedor?`)) return;
+    try {
+        const response = await apiFetch(`/proveedores/${id}/estado`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activo: newState })
+        });
+        if (response.ok) {
+            alert(`Proveedor ${action}do con éxito.`);
+            if (typeof loadSuppliers === 'function') loadSuppliers();
+        } else {
+            alert('Error al cambiar estado.');
+        }
+    } catch (e) {
+        alert('Error de conexión.');
+    }
+};
+
+window.editarProveedor = (id, nit, nombre, telefono, email, ciudad, direccion, leadTime) => {
+    document.getElementById('supplier-id').value = id;
+    document.getElementById('supplier-nit').value = nit;
+    document.getElementById('supplier-name').value = nombre;
+    document.getElementById('supplier-phone').value = telefono;
+    if(document.getElementById('supplier-email')) document.getElementById('supplier-email').value = email;
+    if(document.getElementById('supplier-city')) document.getElementById('supplier-city').value = ciudad;
+    if(document.getElementById('supplier-address')) document.getElementById('supplier-address').value = direccion;
+    if(document.getElementById('supplier-lead')) document.getElementById('supplier-lead').value = leadTime;
+    document.getElementById('modal-supplier-title').textContent = 'Ver Proveedor (Edición Backend en Próx Iteración)';
+    document.getElementById('modal-add-supplier-overlay').classList.add('active');
+};
+
+window.desactivarUsuario = async (id, isActive) => {
+    const newState = !isActive;
+    const action = newState ? 'activar' : 'inactivar';
+    if (!confirm(`¿Estás seguro de ${action} este usuario?`)) return;
+    // ... Implement if there's an endpoint.
+    alert('Edición de estado de usuario desde tabla en desarrollo. Por favor usa la edición completa.');
+};
+
+// --- FUNCIONES EXTRA INVENTARIO ---
+window.cambiarEstadoProducto = async (id, isActive) => {
+    const newState = !isActive;
+    const action = newState ? 'activar' : 'inactivar';
+    if (!confirm(`¿Estás seguro de ${action} este producto?`)) return;
+    try {
+        const response = await apiFetch(`/productos/${id}/estado`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activo: newState })
+        });
+        if (response.ok) {
+            alert(`Producto ${action}do con éxito.`);
+            if (typeof loadProducts === 'function') loadProducts();
+                loadInventoryMatrix();
+        } else {
+            alert('Error al cambiar estado.');
+        }
+    } catch (e) {
+        alert('Error de conexión.');
+    }
+};
+
+window.desactivarProducto = window.cambiarEstadoProducto; // Override old delete function just in case
+
+
+// POS HOLD TICKETS LOGIC
+let holdTickets = JSON.parse(localStorage.getItem('pos_hold_tickets') || '[]');
+
+document.getElementById('btn-hold-ticket')?.addEventListener('click', () => {
+    if (cart.length === 0) return alert('El carrito está vacío.');
+    const customerId = document.getElementById('pos-customer').value;
+    const customerName = document.getElementById('pos-customer').options[document.getElementById('pos-customer').selectedIndex].text;
+    
+    const ticket = {
+        id: Date.now(),
+        date: new Date().toLocaleString(),
+        customer: customerName,
+        customerId: customerId,
+        items: [...cart],
+        total: cart.reduce((sum, item) => sum + (item.precio_venta * item.cantidad), 0)
+    };
+    
+    holdTickets.push(ticket);
+    localStorage.setItem('pos_hold_tickets', JSON.stringify(holdTickets));
+    
+    cart = [];
+    renderCart();
+    alert('Ticket puesto en espera.');
+});
+
+document.getElementById('btn-resume-tickets')?.addEventListener('click', () => {
+    const list = document.getElementById('hold-tickets-list');
+    list.innerHTML = '';
+    
+    if (holdTickets.length === 0) {
+        list.innerHTML = '<li style="text-align: center; color: var(--text-muted);">No hay tickets en espera</li>';
+    } else {
+        holdTickets.forEach(t => {
+            list.innerHTML += `
+                <li style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-surface-hover); padding: 12px; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.05);">
+                    <div>
+                        <strong style="display: block;">Cliente: ${t.customer}</strong>
+                        <small style="color: var(--text-muted);">${t.date} | Items: ${t.items.length} | Total: $${t.total.toLocaleString()}</small>
+                    </div>
+                    <button class="action-btn-primary" onclick="resumeTicket(${t.id})" style="padding: 4px 12px;">Recuperar</button>
+                </li>
+            `;
+        });
+    }
+    
+    document.getElementById('modal-resume-overlay').classList.add('active');
+});
+
+document.getElementById('btn-close-resume-modal')?.addEventListener('click', () => {
+    document.getElementById('modal-resume-overlay').classList.remove('active');
+});
+
+window.resumeTicket = (id) => {
+    const idx = holdTickets.findIndex(t => t.id === id);
+    if (idx > -1) {
+        if (cart.length > 0) {
+            if (!confirm('Tus items actuales en el carrito se borrarán. ¿Continuar?')) return;
+        }
+        const t = holdTickets[idx];
+        document.getElementById('pos-customer').value = t.customerId;
+        cart = [...t.items];
+        holdTickets.splice(idx, 1);
+        localStorage.setItem('pos_hold_tickets', JSON.stringify(holdTickets));
+        renderCart();
+        document.getElementById('modal-resume-overlay').classList.remove('active');
+    }
+};
+
+
+// TRASLADOS LOGIC
+let bodegasList = [];
+
+async function loadBodegas() {
+    try {
+        const res = await apiFetch('/bodegas');
+        if (res.ok) bodegasList = await res.json();
+    } catch(e) {}
+}
+
+async function loadTrasladosTab() {
+    await loadBodegas();
+    const selectP = document.getElementById('traslado-producto');
+    const selectO = document.getElementById('traslado-origen');
+    const selectD = document.getElementById('traslado-destino');
+    
+    if(selectP && products.length > 0) {
+        selectP.innerHTML = products.map(p => `<option value="${p.id}">${p.nombre} (${p.color} ${p.talla}) - Stock global: ${p.stock_actual}</option>`).join('');
+    }
+    if(selectO && bodegasList.length > 0) {
+        selectO.innerHTML = bodegasList.map(b => `<option value="${b.id}">${b.nombre}</option>`).join('');
+        selectD.innerHTML = bodegasList.map(b => `<option value="${b.id}">${b.nombre}</option>`).join('');
+    }
+}
+
+document.getElementById('form-traslado')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = {
+        id_producto: parseInt(document.getElementById('traslado-producto').value),
+        id_bodega_origen: parseInt(document.getElementById('traslado-origen').value),
+        id_bodega_destino: parseInt(document.getElementById('traslado-destino').value),
+        cantidad: parseFloat(document.getElementById('traslado-cantidad').value),
+        observaciones: document.getElementById('traslado-obs').value
+    };
+    
+    try {
+        const res = await apiFetch('/inventario/traslados', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if(res.ok) {
+            alert('Traslado realizado con éxito');
+            document.getElementById('form-traslado').reset();
+            loadProducts(); // Refresh stock
+        } else {
+            const err = await res.json();
+            alert('Error: ' + err.detail);
+        }
+    } catch(e) { alert('Error de red'); }
+});
+
+
+// ARQUEO DE CAJA
+document.getElementById('btn-open-arqueo')?.addEventListener('click', () => {
+    document.getElementById('modal-arqueo-overlay').classList.add('active');
+});
+document.getElementById('btn-close-arqueo')?.addEventListener('click', () => {
+    document.getElementById('modal-arqueo-overlay').classList.remove('active');
+});
+document.getElementById('btn-confirm-arqueo')?.addEventListener('click', async () => {
+    const monto = parseFloat(document.getElementById('arqueo-monto').value);
+    const obs = document.getElementById('arqueo-obs').value;
+    if (isNaN(monto) || monto < 0) return alert('Ingrese un monto válido');
+    
+    if(!confirm('¿Está seguro de cerrar la caja con este valor declarado? El sistema calculará los descuadres y bloqueará el POS hasta su próximo ingreso.')) return;
+    
+    const payload = {
+        id_usuario: 1, // Por ahora harcodeado al ADMIN en sesión
+        monto_declarado: monto,
+        observaciones: obs
+    };
+    
+    try {
+        const res = await apiFetch('/ventas/cierre_caja', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if(res.ok) {
+            const data = await res.json();
+            const r = data.resumen;
+            let msg = `Cierre Exitoso.\nMonto Sistema: $${r.efectivo_esperado}\nMonto Declarado: $${r.monto_declarado}\nDiferencia (Descuadre): $${r.descuadre}\n\nVentas Transferencia: $${r.tot_transfer}\nVentas Crédito: $${r.tot_credito}`;
+            alert(msg);
+            document.getElementById('modal-arqueo-overlay').classList.remove('active');
+            window.location.reload(); // Recargar para limpiar
+        } else {
+            const err = await res.json();
+            alert('Error: ' + err.detail);
+        }
+    } catch(e) {
+        alert('Error de red al intentar cerrar la caja.');
+    }
+});
+
+
+// EVENT LISTENER: Limpiar carrito
+document.getElementById('btn-clear-cart')?.addEventListener('click', () => {
+    if(cart.length === 0) return;
+    if(confirm('¿Estás seguro de que deseas limpiar todo el detalle de la venta actual?')) {
+        cart = [];
+        renderCart();
+    }
+});
+
+
+// =====================================================================
+// LÓGICA CAJA Y DEVOLUCIONES
+// =====================================================================
+let currentCajaTurnoId = null;
+
+document.getElementById('btn-caja')?.addEventListener('click', async () => {
+    const userStr = localStorage.getItem('apishoes_user');
+    if(!userStr) return;
+    const user = JSON.parse(userStr);
+    
+    document.getElementById('modal-caja-overlay').classList.add('active');
+    await cargarEstadoCaja(user.id);
+});
+
+document.getElementById('btn-close-caja-modal')?.addEventListener('click', () => {
+    document.getElementById('modal-caja-overlay').classList.remove('active');
+});
+
+async function cargarEstadoCaja(userId) {
+    const bodyEl = document.getElementById('caja-body');
+    bodyEl.innerHTML = '<div style="text-align: center; padding: 20px;">Cargando...</div>';
+    
+    try {
+        const res = await apiFetch(`/ventas/caja/estado/${userId}`);
+        const data = await res.json();
+        
+        if(data.abierta) {
+            currentCajaTurnoId = data.id_turno;
+            bodyEl.innerHTML = `
+                <div style="background: var(--bg-surface-hover); padding: 16px; border-radius: var(--radius-md); margin-bottom: 16px;">
+                    <h3 style="color: var(--success); margin-bottom: 12px;"><i class="fa-solid fa-lock-open"></i> Caja Abierta</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px;">
+                        <div>Base Inicial: <strong>$${data.monto_apertura.toLocaleString()}</strong></div>
+                        <div>Fecha: <strong>${data.fecha_apertura}</strong></div>
+                        <div style="color: var(--danger);">Egresos: <strong>$${data.egresos.toLocaleString()}</strong></div>
+                        <div style="color: var(--success);">Ingresos Extra: <strong>$${data.ingresos.toLocaleString()}</strong></div>
+                    </div>
+                </div>
+                
+                <div style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-bottom: 16px;">
+                    <h4>Registrar Movimiento Menor</h4>
+                    <div style="display:flex; gap: 8px; margin-top: 8px;">
+                        <select id="caja-tipo-mov" class="modern-input" style="width: 120px;">
+                            <option value="EGRESO">Egreso (Gasto)</option>
+                            <option value="INGRESO">Ingreso (Entrada)</option>
+                        </select>
+                        <input type="number" id="caja-monto-mov" class="modern-input" placeholder="Monto $" style="width: 120px;">
+                        <input type="text" id="caja-concepto-mov" class="modern-input" placeholder="Concepto (Ej: Agua)" style="flex:1;">
+                        <button class="action-btn-primary" onclick="registrarMovimientoCaja(${userId})" style="padding: 0 12px;"><i class="fa-solid fa-save"></i></button>
+                    </div>
+                </div>
+                
+                <div style="border-top: 1px solid var(--border-color); padding-top: 16px;">
+                    <h4>Cerrar Turno (Arqueo Ciego)</h4>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Ingrese el efectivo total que hay físicamente en la caja ahora mismo.</p>
+                    <div style="display:flex; gap: 8px; margin-top: 8px;">
+                        <input type="number" id="caja-monto-cierre" class="modern-input" placeholder="Efectivo en Caja $" style="flex:1;">
+                        <button class="action-btn-danger" onclick="cerrarCaja()" style="padding: 0 16px;"><i class="fa-solid fa-lock"></i> Cerrar Caja</button>
+                    </div>
+                </div>
+            `;
+        } else {
+            currentCajaTurnoId = null;
+            bodyEl.innerHTML = `
+                <div style="background: var(--bg-surface-hover); padding: 16px; border-radius: var(--radius-md); text-align: center;">
+                    <h3 style="color: var(--danger); margin-bottom: 12px;"><i class="fa-solid fa-lock"></i> Caja Cerrada</h3>
+                    <p style="margin-bottom: 16px; color: var(--text-muted);">Debe abrir turno para poder vender en POS.</p>
+                    
+                    <div style="display:flex; gap: 8px; justify-content: center; align-items: center;">
+                        <label>Base Inicial Efectivo:</label>
+                        <input type="number" id="caja-monto-apertura" class="modern-input" value="0" style="width: 150px;">
+                        <button class="action-btn-primary" onclick="abrirCaja(${userId})" style="padding: 0 16px;"><i class="fa-solid fa-lock-open"></i> Abrir Caja</button>
+                    </div>
+                </div>
+            `;
+        }
+    } catch(e) {
+        bodyEl.innerHTML = '<div style="color:red; text-align:center;">Error de conexión.</div>';
+    }
+}
+
+async function abrirCaja(userId) {
+    const monto = parseFloat(document.getElementById('caja-monto-apertura').value) || 0;
+    try {
+        const res = await apiFetch('/ventas/caja/abrir', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id_usuario: userId, monto_apertura: monto})
+        });
+        const data = await res.json();
+        if(res.ok) {
+            alert("Caja abierta con éxito.");
+            cargarEstadoCaja(userId);
+        } else {
+            alert("Error: " + data.detail);
+        }
+    } catch(e) { alert("Error de red."); }
+}
+
+async function registrarMovimientoCaja(userId) {
+    const tipo = document.getElementById('caja-tipo-mov').value;
+    const monto = parseFloat(document.getElementById('caja-monto-mov').value) || 0;
+    const concepto = document.getElementById('caja-concepto-mov').value;
+    
+    if(monto <= 0 || !concepto) return alert("Ingrese un monto válido y un concepto.");
+    
+    try {
+        const res = await apiFetch('/ventas/caja/movimiento', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                id_caja_turno: currentCajaTurnoId,
+                id_usuario: userId,
+                tipo_movimiento: tipo,
+                monto: monto,
+                concepto: concepto
+            })
+        });
+        const data = await res.json();
+        if(res.ok) {
+            alert(data.message);
+            cargarEstadoCaja(userId);
+        } else {
+            alert("Error: " + data.detail);
+        }
+    } catch(e) { alert("Error de red."); }
+}
+
+async function cerrarCaja() {
+    const monto = document.getElementById('caja-monto-cierre').value;
+    if(monto === '') return alert("Ingrese el efectivo físico total de la caja.");
+    
+    try {
+        const res = await apiFetch('/ventas/caja/cerrar', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                id_caja_turno: currentCajaTurnoId,
+                monto_declarado: parseFloat(monto),
+                observaciones: "Cierre Manual GUI"
+            })
+        });
+        const data = await res.json();
+        if(res.ok) {
+            alert(data.message); // Muestra el mensaje con el descuadre!
+            document.getElementById('modal-caja-overlay').classList.remove('active');
+        } else {
+            alert("Error: " + data.detail);
+        }
+    } catch(e) { alert("Error de red."); }
+}
+
+// =====================================================================
+// DEVOLUCIONES
+// =====================================================================
+let devItemsFactura = [];
+let devVentaId = null;
+
+async function abrirModalDevolucion(idVenta) {
+    devVentaId = idVenta;
+    document.getElementById('dev-factura-id').innerText = "#" + idVenta;
+    const tbody = document.getElementById('devolucion-items-body');
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Cargando detalles...</td></tr>';
+    document.getElementById('dev-motivo').value = '';
+    
+    document.getElementById('modal-devolucion-overlay').classList.add('active');
+    
+    try {
+        const res = await apiFetch(`/ventas/${idVenta}/detalle`);
+        if(!res.ok) throw new Error("No se pudo cargar");
+        const detalles = await res.json();
+        devItemsFactura = detalles;
+        
+        tbody.innerHTML = '';
+        detalles.forEach((d, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${d.referencia}</strong><br><small>${d.nombre}</small></td>
+                <td><span class="badge" style="background: var(--bg-main); color: var(--text-main);">${d.ext_1 || 'Unico'} / ${d.ext_2 || 'Unica'}</span></td>
+                <td>${d.cantidad}</td>
+                <td>
+                    <input type="number" id="dev-qty-${idx}" class="modern-input" style="width: 80px;" min="0" max="${d.cantidad}" value="0">
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+        
+    } catch(e) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:red;">Error al cargar detalle.</td></tr>';
+    }
+}
+
+document.getElementById('btn-close-devolucion-modal')?.addEventListener('click', () => {
+    document.getElementById('modal-devolucion-overlay').classList.remove('active');
+});
+document.getElementById('btn-cancel-devolucion')?.addEventListener('click', () => {
+    document.getElementById('modal-devolucion-overlay').classList.remove('active');
+});
+
+document.getElementById('btn-confirm-devolucion')?.addEventListener('click', async () => {
+    const motivo = document.getElementById('dev-motivo').value;
+    if(!motivo) return alert("Debe ingresar un motivo para la devolución.");
+    
+    const items_a_devolver = [];
+    devItemsFactura.forEach((d, idx) => {
+        const devQty = parseFloat(document.getElementById(`dev-qty-${idx}`).value) || 0;
+        if(devQty > 0) {
+            items_a_devolver.push({
+                id_producto: d.id_producto,
+                cantidad: devQty,
+                precio_unitario: d.precio_unitario,
+                ext_1: d.ext_1,
+                ext_2: d.ext_2
+            });
+        }
+    });
+    
+    if(items_a_devolver.length === 0) return alert("No ha seleccionado ninguna cantidad para devolver.");
+    
+    const userStr = localStorage.getItem('apishoes_user');
+    const userId = JSON.parse(userStr).id;
+    
+    try {
+        const res = await apiFetch(`/ventas/${devVentaId}/devolucion`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                id_usuario: userId,
+                motivo: motivo,
+                items: items_a_devolver
+            })
+        });
+        const data = await res.json();
+        if(res.ok) {
+            alert(data.message);
+            document.getElementById('modal-devolucion-overlay').classList.remove('active');
+            loadSalesHistory(); // Recargar historial de ventas
+            loadProducts(); // Recargar kardex/inventario
+        } else {
+            alert("Error: " + data.detail);
+        }
+    } catch(e) {
+        alert("Error de red al procesar devolución.");
+    }
+});
+
+
+// TOGGLE SIDEBAR
+document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
+    document.querySelector('.app-container').classList.toggle('collapsed');
+});
+
+// Auto-collapse sidebar on mobile devices when page loads
+if (window.innerWidth <= 768) {
+    document.querySelector('.app-container').classList.add('collapsed');
+}
+
+
+
+// COLLAPSE ON ARROW CLICK
+document.getElementById('btn-close-sidebar-arrow')?.addEventListener('click', () => {
+    document.querySelector('.app-container').classList.add('collapsed');
+});
+
+// COLLAPSE ON CLICK OUTSIDE (MOBILE ONLY)
+document.addEventListener('click', (e) => {
+    if (window.innerWidth <= 768) {
+        const sidebar = document.querySelector('.sidebar');
+        const toggleBtn = document.getElementById('btn-toggle-sidebar');
+        const container = document.querySelector('.app-container');
+        
+        // Si la sidebar no está colapsada (está abierta)
+        if (!container.classList.contains('collapsed')) {
+            // Y el clic no fue dentro de la sidebar ni en el botón hamburguesa
+            if (!sidebar.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+                container.classList.add('collapsed');
+            }
+        }
+    }
+});
+
+
+// =========================================================
+// LOGICA DE FILTROS EN CASCADA PARA MOVILES (POS)
+// =========================================================
+function setupMobileWizard() {
+    const isMobile = window.innerWidth <= 768;
+    const wizard = document.getElementById('mobile-filter-wizard');
+    const changeFiltersBar = document.getElementById('mobile-change-filters-bar');
+    const productsList = document.getElementById('pos-products-list');
+    
+    if (!wizard || !changeFiltersBar) return;
+
+    if (isMobile) {
+        wizard.style.display = 'block';
+        productsList.classList.add('mob-hidden');
+    }
+
+    const catSelect = document.getElementById('mob-filter-cat');
+    const brandSelect = document.getElementById('mob-filter-brand');
+    const refSelect = document.getElementById('mob-filter-ref');
+    const colorSelect = document.getElementById('mob-filter-color');
+    const sizeSelect = document.getElementById('mob-filter-size');
+
+    
+    // Poblar Categorías dinámicamente según el inventario real
+    if (products.length > 0) {
+        const cats = [...new Set(products.map(p => (p.linea||'').toUpperCase()))].filter(Boolean).sort();
+        catSelect.innerHTML = '<option value="">Todas las Categorías</option>';
+        cats.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            catSelect.appendChild(opt);
+        });
+    }
+
+    // Categoría -> Actualiza Marcas (Sub linea)
+    catSelect.addEventListener('change', () => {
+        const cat = catSelect.value.toUpperCase();
+        brandSelect.innerHTML = '<option value="">Todas las Marcas</option>';
+        refSelect.innerHTML = '<option value="">Elige Marca primero...</option>';
+        colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
+        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
+        refSelect.disabled = true;
+        colorSelect.disabled = true;
+        sizeSelect.disabled = true;
+
+        if (cat) {
+            brandSelect.disabled = false;
+            // Obtener marcas únicas para esta categoría
+            const brands = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat).map(p => (p.sub_linea||'GENERAL').toUpperCase()))].sort();
+            brands.forEach(b => {
+                const opt = document.createElement('option');
+                opt.value = b;
+                opt.textContent = b;
+                brandSelect.appendChild(opt);
+            });
+        } else {
+            brandSelect.disabled = true;
+            brandSelect.innerHTML = '<option value="">Elige Categoría primero...</option>';
+        }
+    });
+
+    // Marca -> Actualiza Referencias
+    brandSelect.addEventListener('change', () => {
+        const cat = catSelect.value.toUpperCase();
+        const brand = brandSelect.value.toUpperCase();
+        refSelect.innerHTML = '<option value="">Todas las Referencias</option>';
+        colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
+        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
+        colorSelect.disabled = true;
+        sizeSelect.disabled = true;
+
+        if (brand) {
+            refSelect.disabled = false;
+            // Obtener referencias únicas para esta marca y categoria
+            const refs = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand).map(p => p.referencia))].sort();
+            refs.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r;
+                opt.textContent = r;
+                refSelect.appendChild(opt);
+            });
+        } else {
+            refSelect.disabled = true;
+            refSelect.innerHTML = '<option value="">Elige Marca primero...</option>';
+        }
+    });
+
+    // Referencia -> Actualiza Colores
+    refSelect.addEventListener('change', () => {
+        const cat = catSelect.value.toUpperCase();
+        const brand = brandSelect.value.toUpperCase();
+        const ref = refSelect.value.toUpperCase();
+        colorSelect.innerHTML = '<option value="">Todos los Colores</option>';
+        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
+        sizeSelect.disabled = true;
+
+        if (ref) {
+            colorSelect.disabled = false;
+            // Obtener colores únicos para esta ref
+            const colores = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand && p.referencia === ref).map(p => p.color))].sort();
+            colores.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                colorSelect.appendChild(opt);
+            });
+        } else {
+            colorSelect.disabled = true;
+            colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
+        }
+    });
+
+    // Color -> Actualiza Tallas
+    colorSelect.addEventListener('change', () => {
+        const cat = catSelect.value.toUpperCase();
+        const brand = brandSelect.value.toUpperCase();
+        const ref = refSelect.value.toUpperCase();
+        const color = colorSelect.value.toUpperCase();
+        sizeSelect.innerHTML = '<option value="">Todas las Tallas</option>';
+
+        if (color) {
+            sizeSelect.disabled = false;
+            // Obtener tallas únicas para este color y ref
+            const sizes = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand && p.referencia === ref && (p.color||'').toUpperCase() === color).map(p => p.talla))].sort();
+            sizes.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s;
+                opt.textContent = s;
+                sizeSelect.appendChild(opt);
+            });
+        } else {
+            sizeSelect.disabled = true;
+            sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
+        }
+    });
+
+    // Botón Buscar Zapatos
+    document.getElementById('btn-apply-mob-filters').addEventListener('click', () => {
+        const cat = catSelect.value.toUpperCase();
+        const brand = brandSelect.value.toUpperCase();
+        const ref = refSelect.value.toUpperCase();
+        const color = colorSelect.value.toUpperCase();
+        const size = sizeSelect.value;
+        const text = document.getElementById('mob-filter-text').value.toLowerCase().trim();
+
+        // Si no eligió nada, muestra todos (o alerta)
+        // Categoría ya no es obligatoria si hay texto
+        if (!cat && !text) {
+            alert("Por favor selecciona una categoría o escribe algo para buscar.");
+            return;
+        }
+
+        let filtered = products.filter(p => (p.linea||'').toUpperCase() === cat);
+        if (brand) filtered = filtered.filter(p => (p.sub_linea||'GENERAL').toUpperCase() === brand);
+        if (ref) filtered = filtered.filter(p => p.referencia === ref);
+        if (color) filtered = filtered.filter(p => (p.color||'').toUpperCase() === color);
+        if (size) filtered = filtered.filter(p => p.talla == size);
+        if (text) filtered = filtered.filter(p => (p.nombre||'').toLowerCase().includes(text) || (p.referencia||'').toLowerCase().includes(text) || (p.sub_linea||'').toLowerCase().includes(text));
+
+        // Ocultar wizard, mostrar grid
+        wizard.style.display = 'none';
+        productsList.classList.remove('mob-hidden');
+        changeFiltersBar.style.display = 'flex';
+        
+        let filterText = cat || (text ? 'Búsqueda: ' + text : 'Todos');
+        if (brand) filterText += ` > ${brand}`;
+        if (ref) filterText += ` > ${ref}`;
+        if (color) filterText += ` > ${color}`;
+        if (size) filterText += ` > Talla ${size}`;
+        document.getElementById('mob-active-filters-text').textContent = filterText;
+
+        renderCatalog(filtered);
+    });
+
+    // Botón Cambiar Filtros
+    document.getElementById('btn-show-mob-wizard').addEventListener('click', () => {
+        wizard.style.display = 'block';
+        productsList.classList.add('mob-hidden');
+        changeFiltersBar.style.display = 'none';
+    });
 }
