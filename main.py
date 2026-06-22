@@ -302,6 +302,7 @@ def obtener_productos():
                 "porcentaje_iva": r[8],
                 "sub_linea": r[11] if len(r) > 11 else "GENERAL",
                 "imagen": r[12] if len(r) > 12 else "/uploads/default_shoe.png",
+                "activo": bool(r[13]) if len(r) > 13 else True,
                 "stock_actual": 0 # Se calcula abajo
             })
             
@@ -373,11 +374,84 @@ def subir_imagen_producto(file: UploadFile = File(...)):
 
 @app.delete("/productos/{id}", tags=["Inventario"])
 def desactivar_producto(id: int, current_user: dict = Depends(require_admin)):
-    """Desactiva un producto del inventario."""
+    """Desactiva un producto del inventario (baja logica)."""
     res = db.execute_query("UPDATE productos SET activo = 0 WHERE id = ?", (id,))
     if not res:
         raise HTTPException(status_code=400, detail="No se pudo desactivar el producto.")
     return {"success": True, "message": "Producto desactivado correctamente."}
+
+@app.patch("/productos/{id}/estado", tags=["Inventario"])
+def cambiar_estado_producto(id: int, body: dict, current_user: dict = Depends(require_admin)):
+    """Activa o inactiva un producto. Body: {activo: true/false}"""
+    activo = body.get("activo", False)
+    res = db.execute_query("UPDATE productos SET activo = ? WHERE id = ?", (1 if activo else 0, id))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo cambiar el estado del producto.")
+    estado = "activado" if activo else "inactivado"
+    return {"success": True, "message": f"Producto {estado} correctamente."}
+
+@app.get("/productos/{id}/movimientos", tags=["Inventario"])
+def obtener_movimientos_producto(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    """Retorna el Kardex completo (entradas y salidas) de un producto especifico."""
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        query = """
+            SELECT
+                k.fecha_movimiento,
+                k.tipo_movimiento,
+                k.documento_origen,
+                k.numero_documento,
+                k.cantidad,
+                k.costo_unitario,
+                k.costo_total,
+                k.saldo_cantidad,
+                k.saldo_valor,
+                k.observaciones
+            FROM kardex k
+            WHERE k.id_producto = ?
+            ORDER BY k.fecha_movimiento ASC, k.id ASC
+        """
+        cursor.execute(query, (id,))
+        rows = cursor.fetchall()
+        conn.close()
+
+        movimientos = []
+        for r in rows:
+            movimientos.append({
+                "fecha":            r[0],
+                "tipo":             r[1],
+                "documento":        r[2],
+                "numero_doc":       r[3],
+                "cantidad":         float(r[4]) if r[4] else 0,
+                "costo_unitario":   float(r[5]) if r[5] else 0,
+                "costo_total":      float(r[6]) if r[6] else 0,
+                "saldo_cantidad":   float(r[7]) if r[7] else 0,
+                "saldo_valor":      float(r[8]) if r[8] else 0,
+                "observaciones":    r[9] or ""
+            })
+        return movimientos
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/productos/{id}", tags=["Inventario"])
+def obtener_producto_detalle(id: int):
+    """Retorna el detalle completo de un producto por su ID."""
+    try:
+        row = db.fetch_one(
+            "SELECT id, sku, referencia, nombre, descripcion, ext_1 as color, ext_2 as talla, "
+            "linea, sub_linea, precio_venta, costo_promedio, porcentaje_iva, punto_reorden, activo, imagen "
+            "FROM productos WHERE id = ?", (id,)
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Producto no encontrado.")
+        return dict(row)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 
 # --- VENTAS POS ---
 
@@ -467,21 +541,37 @@ def obtener_ventas():
 # --- CLIENTES ---
 
 @app.get("/clientes", tags=["Clientes"])
-def obtener_clientes():
-    """Obtiene la lista de clientes registrados."""
+def obtener_clientes(activo: Optional[int] = None):
+    """Obtiene la lista de clientes. Param opcional: activo=1 solo activos, activo=0 solo inactivos."""
     try:
-        raw_c = sales_logic.obtener_clientes(activo=True)
-        formatted = []
-        for r in raw_c:
-            formatted.append({
-                "id": r[0],
-                "nit": r[1],
-                "nombre": r[2],
-                "ciudad": r[3]
+        conn = db.connect()
+        cursor = conn.cursor()
+        if activo is None:
+            cursor.execute(
+                "SELECT id, nit, nombre, telefono, email, ciudad, direccion, "
+                "cupo_credito, activo FROM clientes ORDER BY nombre ASC"
+            )
+        else:
+            cursor.execute(
+                "SELECT id, nit, nombre, telefono, email, ciudad, direccion, "
+                "cupo_credito, activo FROM clientes WHERE activo=? ORDER BY nombre ASC",
+                (activo,)
+            )
+        rows = cursor.fetchall()
+        conn.close()
+        result = []
+        for r in rows:
+            result.append({
+                "id": r[0], "nit": r[1], "nombre": r[2],
+                "telefono": r[3] or "", "email": r[4] or "",
+                "ciudad": r[5] or "", "direccion": r[6] or "",
+                "cupo_credito": float(r[7]) if r[7] else 0.0,
+                "activo": bool(r[8])
             })
-        return formatted
+        return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.post("/clientes", tags=["Clientes"])
 def registrar_cliente(cli: CustomerCreate):
@@ -500,13 +590,27 @@ def registrar_cliente(cli: CustomerCreate):
 
 @app.delete("/clientes/{id}", tags=["Clientes"])
 def desactivar_cliente(id: int, current_user: dict = Depends(require_admin)):
-    """Desactiva un cliente."""
+    """Desactiva un cliente (baja logica)."""
     if id == 1:
         raise HTTPException(status_code=400, detail="No se puede desactivar el Consumidor Final.")
     res = db.execute_query("UPDATE clientes SET activo = 0 WHERE id = ?", (id,))
     if not res:
         raise HTTPException(status_code=400, detail="No se pudo desactivar el cliente.")
     return {"success": True, "message": "Cliente desactivado correctamente."}
+
+@app.patch("/clientes/{id}/estado", tags=["Clientes"])
+def cambiar_estado_cliente(id: int, body: dict, current_user: dict = Depends(require_admin)):
+    """Activa o inactiva un cliente. Body: {activo: true/false}"""
+    if id == 1:
+        raise HTTPException(status_code=400, detail="No se puede modificar el Consumidor Final.")
+    activo = body.get("activo", False)
+    res = db.execute_query("UPDATE clientes SET activo = ? WHERE id = ?", (1 if activo else 0, id))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo cambiar el estado del cliente.")
+    estado = "activado" if activo else "inactivado"
+    return {"success": True, "message": f"Cliente {estado} correctamente."}
+
+
 
 # --- PROVEEDORES ---
 
@@ -527,6 +631,7 @@ def obtener_proveedores():
                 "porcentaje_retefuente": r[6],
                 "porcentaje_reteiva":    r[7],
                 "porcentaje_reteica":    r[8],
+                "activo":                bool(r[9]) if len(r) > 9 else True,
             })
         return formatted
     except Exception as e:
@@ -553,11 +658,54 @@ def registrar_proveedor(prov: SupplierCreate):
 
 @app.delete("/proveedores/{id}", tags=["Proveedores"])
 def desactivar_proveedor(id: int, current_user: dict = Depends(require_admin)):
-    """Desactiva un proveedor."""
+    """Desactiva un proveedor (baja logica)."""
     res = db.execute_query("UPDATE proveedores SET activo = 0 WHERE id = ?", (id,))
     if not res:
         raise HTTPException(status_code=400, detail="No se pudo desactivar el proveedor.")
     return {"success": True, "message": "Proveedor desactivado correctamente."}
+
+@app.patch("/proveedores/{id}/estado", tags=["Proveedores"])
+def cambiar_estado_proveedor(id: int, body: dict, current_user: dict = Depends(require_admin)):
+    """Activa o inactiva un proveedor. Body: {activo: true/false}"""
+    activo = body.get("activo", False)
+    res = db.execute_query("UPDATE proveedores SET activo = ? WHERE id = ?", (1 if activo else 0, id))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo cambiar el estado del proveedor.")
+    estado = "activado" if activo else "inactivado"
+    return {"success": True, "message": f"Proveedor {estado} correctamente."}
+
+# --- MAESTROS / CARACTERISTICAS ---
+
+@app.get("/maestros/caracteristicas", tags=["Maestros"])
+def obtener_caracteristicas():
+    """Obtiene catalogos maestros: categorias, unidades, bodegas y sucursales."""
+    try:
+        conn = db.connect()
+        cursor = conn.cursor()
+        
+        cursor.execute("SELECT id, nombre, descripcion FROM categorias ORDER BY nombre ASC")
+        categorias = [{"id": r[0], "nombre": r[1], "descripcion": r[2]} for r in cursor.fetchall()]
+        
+        cursor.execute("SELECT id, abreviacion, nombre FROM unidades_medida ORDER BY nombre ASC")
+        unidades = [{"id": r[0], "codigo": r[1], "nombre": r[2]} for r in cursor.fetchall()]
+        
+        cursor.execute("SELECT id, nombre, ubicacion FROM bodegas ORDER BY nombre ASC")
+        bodegas = [{"id": r[0], "nombre": r[1], "ubicacion": r[2]} for r in cursor.fetchall()]
+        
+        cursor.execute("SELECT id, codigo, nombre, ciudad, activa FROM sucursales ORDER BY nombre ASC")
+        sucursales = [{"id": r[0], "codigo": r[1], "nombre": r[2], "ciudad": r[3], "activa": bool(r[4])} for r in cursor.fetchall()]
+        
+        conn.close()
+        
+        return {
+            "categorias": categorias,
+            "unidades": unidades,
+            "bodegas": bodegas,
+            "sucursales": sucursales
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 # --- REPORTES ---
 
@@ -619,6 +767,9 @@ def obtener_usuarios(current_user: dict = Depends(require_admin)):
 @app.post("/usuarios", tags=["Usuarios Admin"])
 def crear_usuario(new_user: UserCreate, current_user: dict = Depends(require_admin)):
     """Permite registrar un nuevo usuario con perfil y contraseña encriptada."""
+    if len(new_user.password) < 4:
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
+        
     hashed_pwd = hash_password(new_user.password)
     ok, msg = user_logic.crear_usuario(
         username=new_user.username.upper(),

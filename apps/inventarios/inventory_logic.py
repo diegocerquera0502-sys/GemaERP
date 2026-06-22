@@ -40,7 +40,7 @@ class InventoryLogic:
     def obtener_lista_productos(self):
         conn = self.db.connect()
         cursor = conn.cursor()
-        query = "SELECT id, sku, referencia, nombre, linea, ext_1, ext_2, precio_venta, porcentaje_iva, porcentaje_inc, es_perecedero, sub_linea, imagen FROM productos WHERE activo = 1"
+        query = "SELECT id, sku, referencia, nombre, linea, ext_1, ext_2, precio_venta, porcentaje_iva, porcentaje_inc, es_perecedero, sub_linea, imagen, activo FROM productos"
         cursor.execute(query)
         results = cursor.fetchall()
         conn.close()
