@@ -3146,6 +3146,7 @@ function setupMobileWizard() {
     }
 
     const containers = {
+        cat: document.getElementById('pill-container-cat'),
         brand: document.getElementById('pill-container-brand'),
         ref: document.getElementById('pill-container-ref'),
         color: document.getElementById('pill-container-color'),
@@ -3206,6 +3207,10 @@ function setupMobileWizard() {
         // Always render catalog with whatever filters are applied
         renderCatalog(fullyFiltered);
 
+        const catProducts = getFilteredProducts('cat');
+        const cats = [...new Set(catProducts.map(p => (p.linea||'').toUpperCase()))].sort();
+        renderPills(containers.cat, cats, state.cat, 'cat');
+
         const brandProducts = getFilteredProducts('brand');
         const brands = [...new Set(brandProducts.map(p => (p.sub_linea||'GENERAL').toUpperCase()))].sort();
         renderPills(containers.brand, brands, state.brand, 'brand');
@@ -3226,6 +3231,7 @@ function setupMobileWizard() {
     const btnReset = document.getElementById('btn-reset-advanced');
     if (btnReset) {
         btnReset.onclick = () => {
+            state.cat = '';
             state.brand = '';
             state.ref = '';
             state.color = '';
