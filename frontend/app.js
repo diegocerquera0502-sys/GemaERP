@@ -529,11 +529,14 @@ function renderCatalog(filteredList = null, append = false) {
                 <span class="product-ref" style="position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.8); color: white; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; box-shadow: 0 2px 4px rgba(0,0,0,0.5);">${p.referencia}</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
-                <span class="product-brand" style="font-size: 10px; text-transform: uppercase; color: var(--secondary); font-weight: 800; letter-spacing: 1px;">${p.sub_linea || 'GENERAL'}</span>
-                <div class="product-specs" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">${p.color || 'N/A'}</span>
-                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">T: ${p.talla || 'N/A'}</span>
-                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-muted);">${p.linea || 'ZAPATOS'}</span>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span class="product-brand" style="font-size: 9.5px; text-transform: uppercase; color: var(--secondary); font-weight: 800; letter-spacing: 1px;">${p.sub_linea || 'GENERAL'}</span>
+                    <span class="product-price" style="font-size: 14px; font-weight: 900; color: #ffffff;">$${Number(p.precio_venta || 0).toLocaleString()}</span>
+                </div>
+                <div class="product-specs" style="display: flex; gap: 4px; flex-wrap: wrap;">
+                    <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">${p.color || 'N/A'}</span>
+                    <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">T: ${p.talla || 'N/A'}</span>
+                    <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-muted);">${p.linea || 'ZAPATOS'}</span>
                 </div>
             </div>
         `;
