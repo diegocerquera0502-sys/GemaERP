@@ -71,8 +71,55 @@ async function getProductsFromIDB() {
     });
 }
 
+function showToast(message, type = 'info') {
+    console.log(`[TOAST ${type.toUpperCase()}]: ${message}`);
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        container.style.position = 'fixed';
+        container.style.bottom = '20px';
+        container.style.right = '20px';
+        container.style.zIndex = '9999';
+        container.style.display = 'flex';
+        container.style.flexDirection = 'column';
+        container.style.gap = '10px';
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.style.padding = '12px 20px';
+    toast.style.borderRadius = '8px';
+    toast.style.color = '#fff';
+    toast.style.fontSize = '14px';
+    toast.style.fontWeight = '600';
+    toast.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(20px)';
+    toast.style.transition = 'all 0.3s ease';
+
+    if (type === 'success') toast.style.backgroundColor = 'var(--secondary, #10b981)';
+    else if (type === 'error') toast.style.backgroundColor = '#ef4444';
+    else toast.style.backgroundColor = 'var(--primary, #8b5cf6)'; // info
+
+    toast.innerText = message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateY(0)';
+    }, 10);
+
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(20px)';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+
 async function syncProductsFromServer() {
-    if (typeof showToast === 'function') showToast('Sincronizando catálogo con el servidor...', 'info');
+    console.log("Iniciando syncProductsFromServer...");
+    showToast('Sincronizando catálogo con el servidor...', 'info');
     try {
         const token = localStorage.getItem('apishoes_token');
         const headers = { 'Authorization': `Bearer ${token}` };
@@ -81,10 +128,11 @@ async function syncProductsFromServer() {
         const data = await response.json();
         await saveProductsToIDB(data);
         products = data;
-        if (typeof showToast === 'function') showToast('Catálogo sincronizado exitosamente (Modo Offline listo)', 'success');
+        showToast('Catálogo sincronizado exitosamente (Modo Offline listo)', 'success');
         setupMobileWizard();
     } catch (e) {
-        if (typeof showToast === 'function') showToast('Error sincronizando. Operando con caché local.', 'error');
+        console.error("Error en syncProductsFromServer:", e);
+        showToast('Error sincronizando. Operando con caché local.', 'error');
     }
 }
 
@@ -3188,9 +3236,13 @@ function setupMobileWizard() {
 
     const btnSync = document.getElementById('btn-sync-catalog');
     if (btnSync) {
+        console.log("Boton Sincronizar encontrado y evento click asignado.");
         btnSync.onclick = () => {
+            console.log("Boton Sincronizar PRESIONADO!");
             syncProductsFromServer();
         };
+    } else {
+        console.error("Boton Sincronizar NO FUE ENCONTRADO en el DOM!");
     }
 
     updateDropdownOptions();
