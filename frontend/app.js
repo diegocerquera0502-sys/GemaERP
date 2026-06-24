@@ -24,6 +24,71 @@ document.addEventListener('input', function (e) {
 
 const API_URL = 'http://127.0.0.1:8000';
 
+// IndexedDB Wrapper
+const dbName = 'JFS_OfflineDB';
+const storeName = 'products';
+let dbPromise = null;
+
+function initDB() {
+    if (!dbPromise) {
+        dbPromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(dbName, 2);
+            request.onerror = event => reject('IndexedDB error: ' + event.target.errorCode);
+            request.onsuccess = event => resolve(event.target.result);
+            request.onupgradeneeded = event => {
+                const db = event.target.result;
+                if (db.objectStoreNames.contains(storeName)) {
+                    db.deleteObjectStore(storeName);
+                }
+                db.createObjectStore(storeName, { keyPath: 'id' });
+            };
+        });
+    }
+    return dbPromise;
+}
+
+async function saveProductsToIDB(productsList) {
+    const db = await initDB();
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    // Clear old data
+    store.clear();
+    productsList.forEach(p => store.put(p));
+    return new Promise((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function getProductsFromIDB() {
+    const db = await initDB();
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const request = store.getAll();
+    return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function syncProductsFromServer() {
+    if (typeof showToast === 'function') showToast('Sincronizando catálogo con el servidor...', 'info');
+    try {
+        const token = localStorage.getItem('apishoes_token');
+        const headers = { 'Authorization': `Bearer ${token}` };
+        const response = await fetch(`${API_URL}/productos`, { headers });
+        if (!response.ok) throw new Error("Error fetching products");
+        const data = await response.json();
+        await saveProductsToIDB(data);
+        products = data;
+        if (typeof showToast === 'function') showToast('Catálogo sincronizado exitosamente (Modo Offline listo)', 'success');
+        setupMobileWizard();
+    } catch (e) {
+        if (typeof showToast === 'function') showToast('Error sincronizando. Operando con caché local.', 'error');
+    }
+}
+
+
 // VARIABLES DE ESTADO
 let products = [];
 let cart = [];
@@ -248,20 +313,22 @@ function setupNavigation() {
 // CARGA DE DATOS DESDE LA API
 async function loadProducts() {
     try {
-        const response = await apiFetch('/productos');
-        if (response.ok) {
-            products = await response.json();
+        // 1. Try to load from IndexedDB first
+        const cachedProducts = await getProductsFromIDB();
+        if (cachedProducts && cachedProducts.length > 0) {
+            products = cachedProducts;
+            console.log('Productos cargados desde IndexedDB (Offline cache)');
         } else {
-            loadMockProducts();
+            // 2. If empty, fetch from server
+            await syncProductsFromServer();
         }
-    } catch (e) {
-        loadMockProducts();
+        
+        setupMobileWizard(); // triggers renderCatalog via updateDropdownOptions
+    } catch (error) {
+        console.error('Error loading products:', error);
+        if (typeof showToast === 'function') showToast('Error al cargar el catálogo de productos', 'error');
     }
-    setupMobileWizard();
-    renderCatalog();
-    renderInventoryTable();
 }
-
 async function loadSuppliers() {
     try {
         const response = await apiFetch('/proveedores');
@@ -346,16 +413,47 @@ function renderMockCustomers() {
 }
 
 // RENDERIZADO DE TABLAS
-function renderCatalog(filteredList = null) {
+
+// INFINITE SCROLL GLOBALS
+let currentCatalogPage = 1;
+const ITEMS_PER_PAGE = 40;
+let currentFilteredList = [];
+
+function handleCatalogScroll(e) {
+    const container = e.target;
+    // Load more when user is 300px from the bottom
+    if (container.scrollTop + container.clientHeight >= container.scrollHeight - 300) {
+        const totalPages = Math.ceil(currentFilteredList.length / ITEMS_PER_PAGE);
+        if (currentCatalogPage < totalPages) {
+            currentCatalogPage++;
+            renderCatalog(currentFilteredList, true);
+        }
+    }
+}
+
+function renderCatalog(filteredList = null, append = false) {
     const list = document.getElementById('pos-products-list');
-    list.innerHTML = '';
+    if (!list) return;
 
-    const listToRender = filteredList !== null ? filteredList : products;
+    if (!append) {
+        list.innerHTML = '';
+        currentCatalogPage = 1;
+        currentFilteredList = filteredList || products;
+        
+        // Setup scroll listener ONCE when container is cleared
+        list.removeEventListener('scroll', handleCatalogScroll);
+        list.addEventListener('scroll', handleCatalogScroll);
+    }
 
-    if (listToRender.length === 0) {
+    const listToRender = currentFilteredList;
+    const startIndex = (currentCatalogPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    const pageItems = listToRender.slice(startIndex, endIndex);
+
+    if (listToRender.length === 0 && !append) {
         list.innerHTML = `
-            <div class="empty-cart-message" style="grid-column: span 3; padding: 40px;">
-                <i class="fa-solid fa-shoe-prints"></i>
+            <div class="empty-cart-message" style="grid-column: 1/-1; padding: 40px; text-align: center;">
+                <i class="fa-solid fa-shoe-prints" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>
                 <p>No se encontraron zapatos</p>
                 <span>Intenta con otra búsqueda</span>
             </div>
@@ -363,54 +461,39 @@ function renderCatalog(filteredList = null) {
         return;
     }
 
-    listToRender.forEach(p => {
-        const isLowStock = p.stock_actual <= 3;
+    pageItems.forEach(p => {
+        const isLowStock = p.stock_actual <= 3; // Using total_stock from IDB mapping
         const isOutOfStock = p.stock_actual === 0;
 
         const card = document.createElement('div');
         card.className = `product-card ${isOutOfStock ? 'out-of-stock' : ''}`;
-        if (isOutOfStock) {
-            /* card.style.opacity = '0.5'; card.style.pointerEvents = 'none'; // REMOVIDO PARA PERMITIR VENTA SIN STOCK */
-        }
         
         let imgHtml = '';
         if (p.imagen && localStorage.getItem('apishoes_token') !== 'mock_token_demo') {
-            imgHtml = `<div class="product-card-img" style="background-image: url('${API_URL}${p.imagen}'); height: 110px; background-size: cover; background-position: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.05);">`;
+            imgHtml = `<div class="product-card-img" style="background-image: url('${API_URL}${p.imagen}'); height: 110px; min-height: 110px; flex-shrink: 0; background-size: cover; background-position: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.05);">`;
         } else {
-            imgHtml = `<div class="product-card-img" style="height: 110px; background-color: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.1);">
+            imgHtml = `<div class="product-card-img" style="height: 110px; min-height: 110px; flex-shrink: 0; background-color: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.1);">
                             <i class="fa-solid fa-shoe-prints" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>`;
         }
         
         card.innerHTML = `
             ${imgHtml}
-                <span class="product-ref" style="position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.6); color: white; padding: 2px 4px; border-radius: 4px; font-size: 9px; align-self: auto; flex-shrink: 0; font-weight: 600;">${p.referencia}</span>
+                <span class="product-ref" style="position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.8); color: white; padding: 2px 6px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; box-shadow: 0 2px 4px rgba(0,0,0,0.5);">${p.referencia}</span>
             </div>
-            <span class="product-brand" style="font-size: 9px; text-transform: uppercase; color: var(--secondary); font-weight: 700; display: block; margin-bottom: -4px; letter-spacing: 0.5px;">${p.sub_linea || 'GENERAL'}</span>
-            <h3 class="product-name" style="margin: 0; font-size: 13px; line-height: 1.3; font-weight: 600; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${p.nombre}</h3>
-            <div class="product-specs" style="display: flex; gap: 4px; flex-wrap: wrap;">
-                <span class="spec-tag" style="font-size: 10px; padding: 2px 6px;">${p.color}</span>
-                <span class="spec-tag" style="font-size: 10px; padding: 2px 6px;">T: ${p.talla}</span>
-                <span class="spec-tag" style="font-size: 10px; padding: 2px 6px; background: rgba(255,255,255,0.05); color: var(--text-muted);">${p.linea || 'ZAPATOS'}</span>
-            </div>
-            <div class="product-footer" style="margin-top: auto; display: flex; justify-content: space-between; align-items: center;">
-                <span class="product-price" style="font-size: 14px; font-weight: 700; color: var(--text-main);">$ ${p.precio_venta.toLocaleString()}</span>
-                <span class="product-stock ${isLowStock ? 'low-stock' : ''}" style="font-size: 10px;">
-                    ${isOutOfStock ? 'AGOTADO' : `Stock: ${p.stock_actual}`}
-                </span>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+                <span class="product-brand" style="font-size: 10px; text-transform: uppercase; color: var(--secondary); font-weight: 800; letter-spacing: 1px;">${p.sub_linea || 'GENERAL'}</span>
+                <div class="product-specs" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">${p.color || 'N/A'}</span>
+                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">T: ${p.talla || 'N/A'}</span>
+                    <span class="spec-tag" style="font-size: 10px; padding: 3px 8px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-muted);">${p.linea || 'ZAPATOS'}</span>
+                </div>
             </div>
         `;
-
-        if (!isOutOfStock) {
-            card.addEventListener('click', () => addToCart(p));
-        }
-
+        
+        card.onclick = () => showProductDetails(p);
         list.appendChild(card);
     });
 }
-
-
-// MATRIX INVENTORY
-let matrixProducts = [];
 
 async function loadInventoryMatrix() {
     try {
@@ -430,14 +513,14 @@ function renderMatrixInventoryTable() {
     tbody.innerHTML = '';
 
     matrixProducts.forEach(p => {
-        const isLow = p.total_stock <= 3;
+        const isLow = p.stock_actual <= 3;
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><strong>${p.referencia}</strong></td>
             <td>${p.nombre}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.linea}</span></td>
-            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.total_stock} pares</span></td>
+            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.stock_actual} pares</span></td>
             <td><strong>$ ${p.precio_venta.toLocaleString()}</strong></td>
             <td class="admin-only-col" style="display:flex; gap: 8px;">
                 <button class="action-btn-primary" onclick="openMatrixModal('${p.referencia}')" title="Ver Matriz" style="margin: 0; padding: 4px 8px; font-size: 12px; background: var(--primary);">
@@ -2998,181 +3081,117 @@ document.addEventListener('click', (e) => {
 // LOGICA DE FILTROS EN CASCADA PARA MOVILES (POS)
 // =========================================================
 function setupMobileWizard() {
-    const isMobile = window.innerWidth <= 768;
-    const wizard = document.getElementById('mobile-filter-wizard');
-    const changeFiltersBar = document.getElementById('mobile-change-filters-bar');
-    const productsList = document.getElementById('pos-products-list');
-    
-    if (!wizard || !changeFiltersBar) return;
 
-    if (isMobile) {
-        wizard.style.display = 'block';
-        productsList.classList.add('mob-hidden');
+    const btnToggle = document.getElementById('btn-toggle-advanced');
+    const advancedPanel = document.getElementById('advanced-filters-panel');
+    
+    if (btnToggle && advancedPanel) {
+        btnToggle.onclick = () => {
+            if (advancedPanel.style.display === 'none') {
+                advancedPanel.style.display = 'block';
+                btnToggle.classList.add('active');
+            } else {
+                advancedPanel.style.display = 'none';
+                btnToggle.classList.remove('active');
+            }
+        };
     }
 
-    const catSelect = document.getElementById('mob-filter-cat');
-    const brandSelect = document.getElementById('mob-filter-brand');
-    const refSelect = document.getElementById('mob-filter-ref');
-    const colorSelect = document.getElementById('mob-filter-color');
-    const sizeSelect = document.getElementById('mob-filter-size');
+    const containers = {
+        brand: document.getElementById('pill-container-brand'),
+        ref: document.getElementById('pill-container-ref'),
+        color: document.getElementById('pill-container-color'),
+        size: document.getElementById('pill-container-size')
+    };
 
-    
-    // Poblar Categorías dinámicamente según el inventario real
-    if (products.length > 0) {
-        const cats = [...new Set(products.map(p => (p.linea||'').toUpperCase()))].filter(Boolean).sort();
-        catSelect.innerHTML = '<option value="">Todas las Categorías</option>';
-        cats.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c;
-            opt.textContent = c;
-            catSelect.appendChild(opt);
+    const state = {
+        cat: '',
+        brand: '',
+        ref: '',
+        color: '',
+        size: ''
+    };
+
+    // Main Category Buttons
+
+
+    function getFilteredProducts(excludeKey = null) {
+        return products.filter(p => {
+            if (excludeKey !== 'cat' && state.cat && (p.linea||'').toUpperCase() !== state.cat && state.cat !== 'ALL') return false;
+            if (excludeKey !== 'brand' && state.brand && (p.sub_linea||'GENERAL').toUpperCase() !== state.brand) return false;
+            if (excludeKey !== 'ref' && state.ref && p.referencia !== state.ref) return false;
+            if (excludeKey !== 'color' && state.color && (p.color||'').toUpperCase() !== state.color) return false;
+            if (excludeKey !== 'size' && state.size && p.talla != state.size) return false;
+            return true;
         });
     }
 
-    // Categoría -> Actualiza Marcas (Sub linea)
-    catSelect.addEventListener('change', () => {
-        const cat = catSelect.value.toUpperCase();
-        brandSelect.innerHTML = '<option value="">Todas las Marcas</option>';
-        refSelect.innerHTML = '<option value="">Elige Marca primero...</option>';
-        colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
-        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
-        refSelect.disabled = true;
-        colorSelect.disabled = true;
-        sizeSelect.disabled = true;
-
-        if (cat) {
-            brandSelect.disabled = false;
-            // Obtener marcas únicas para esta categoría
-            const brands = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat).map(p => (p.sub_linea||'GENERAL').toUpperCase()))].sort();
-            brands.forEach(b => {
-                const opt = document.createElement('option');
-                opt.value = b;
-                opt.textContent = b;
-                brandSelect.appendChild(opt);
-            });
-        } else {
-            brandSelect.disabled = true;
-            brandSelect.innerHTML = '<option value="">Elige Categoría primero...</option>';
-        }
-    });
-
-    // Marca -> Actualiza Referencias
-    brandSelect.addEventListener('change', () => {
-        const cat = catSelect.value.toUpperCase();
-        const brand = brandSelect.value.toUpperCase();
-        refSelect.innerHTML = '<option value="">Todas las Referencias</option>';
-        colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
-        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
-        colorSelect.disabled = true;
-        sizeSelect.disabled = true;
-
-        if (brand) {
-            refSelect.disabled = false;
-            // Obtener referencias únicas para esta marca y categoria
-            const refs = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand).map(p => p.referencia))].sort();
-            refs.forEach(r => {
-                const opt = document.createElement('option');
-                opt.value = r;
-                opt.textContent = r;
-                refSelect.appendChild(opt);
-            });
-        } else {
-            refSelect.disabled = true;
-            refSelect.innerHTML = '<option value="">Elige Marca primero...</option>';
-        }
-    });
-
-    // Referencia -> Actualiza Colores
-    refSelect.addEventListener('change', () => {
-        const cat = catSelect.value.toUpperCase();
-        const brand = brandSelect.value.toUpperCase();
-        const ref = refSelect.value.toUpperCase();
-        colorSelect.innerHTML = '<option value="">Todos los Colores</option>';
-        sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
-        sizeSelect.disabled = true;
-
-        if (ref) {
-            colorSelect.disabled = false;
-            // Obtener colores únicos para esta ref
-            const colores = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand && p.referencia === ref).map(p => p.color))].sort();
-            colores.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c;
-                opt.textContent = c;
-                colorSelect.appendChild(opt);
-            });
-        } else {
-            colorSelect.disabled = true;
-            colorSelect.innerHTML = '<option value="">Elige Referencia primero...</option>';
-        }
-    });
-
-    // Color -> Actualiza Tallas
-    colorSelect.addEventListener('change', () => {
-        const cat = catSelect.value.toUpperCase();
-        const brand = brandSelect.value.toUpperCase();
-        const ref = refSelect.value.toUpperCase();
-        const color = colorSelect.value.toUpperCase();
-        sizeSelect.innerHTML = '<option value="">Todas las Tallas</option>';
-
-        if (color) {
-            sizeSelect.disabled = false;
-            // Obtener tallas únicas para este color y ref
-            const sizes = [...new Set(products.filter(p => (p.linea||'').toUpperCase() === cat && (p.sub_linea||'GENERAL').toUpperCase() === brand && p.referencia === ref && (p.color||'').toUpperCase() === color).map(p => p.talla))].sort();
-            sizes.forEach(s => {
-                const opt = document.createElement('option');
-                opt.value = s;
-                opt.textContent = s;
-                sizeSelect.appendChild(opt);
-            });
-        } else {
-            sizeSelect.disabled = true;
-            sizeSelect.innerHTML = '<option value="">Elige Color primero...</option>';
-        }
-    });
-
-    // Botón Buscar Zapatos
-    document.getElementById('btn-apply-mob-filters').addEventListener('click', () => {
-        const cat = catSelect.value.toUpperCase();
-        const brand = brandSelect.value.toUpperCase();
-        const ref = refSelect.value.toUpperCase();
-        const color = colorSelect.value.toUpperCase();
-        const size = sizeSelect.value;
-        const text = document.getElementById('mob-filter-text').value.toLowerCase().trim();
-
-        // Si no eligió nada, muestra todos (o alerta)
-        // Categoría ya no es obligatoria si hay texto
-        if (!cat && !text) {
-            alert("Por favor selecciona una categoría o escribe algo para buscar.");
-            return;
-        }
-
-        let filtered = products.filter(p => (p.linea||'').toUpperCase() === cat);
-        if (brand) filtered = filtered.filter(p => (p.sub_linea||'GENERAL').toUpperCase() === brand);
-        if (ref) filtered = filtered.filter(p => p.referencia === ref);
-        if (color) filtered = filtered.filter(p => (p.color||'').toUpperCase() === color);
-        if (size) filtered = filtered.filter(p => p.talla == size);
-        if (text) filtered = filtered.filter(p => (p.nombre||'').toLowerCase().includes(text) || (p.referencia||'').toLowerCase().includes(text) || (p.sub_linea||'').toLowerCase().includes(text));
-
-        // Ocultar wizard, mostrar grid
-        wizard.style.display = 'none';
-        productsList.classList.remove('mob-hidden');
-        changeFiltersBar.style.display = 'flex';
+    function renderPills(container, optionsArray, activeValue, stateKey) {
+        if (!container) return;
+        container.innerHTML = '';
         
-        let filterText = cat || (text ? 'Búsqueda: ' + text : 'Todos');
-        if (brand) filterText += ` > ${brand}`;
-        if (ref) filterText += ` > ${ref}`;
-        if (color) filterText += ` > ${color}`;
-        if (size) filterText += ` > Talla ${size}`;
-        document.getElementById('mob-active-filters-text').textContent = filterText;
+        const btnAll = document.createElement('button');
+        btnAll.className = `filter-btn ${!activeValue ? 'active' : ''}`;
+        btnAll.textContent = 'Todos';
+        btnAll.onclick = () => {
+            state[stateKey] = '';
+            updateDropdownOptions();
+        };
+        container.appendChild(btnAll);
 
-        renderCatalog(filtered);
-    });
+        optionsArray.forEach(optVal => {
+            if (!optVal) return;
+            const btn = document.createElement('button');
+            btn.className = `filter-btn ${optVal === activeValue ? 'active' : ''}`;
+            btn.textContent = optVal;
+            btn.onclick = () => {
+                state[stateKey] = optVal;
+                updateDropdownOptions();
+            };
+            container.appendChild(btn);
+        });
+    }
 
-    // Botón Cambiar Filtros
-    document.getElementById('btn-show-mob-wizard').addEventListener('click', () => {
-        wizard.style.display = 'block';
-        productsList.classList.add('mob-hidden');
-        changeFiltersBar.style.display = 'none';
-    });
+    function updateDropdownOptions() {
+        const fullyFiltered = getFilteredProducts();
+        
+        // Always render catalog with whatever filters are applied
+        renderCatalog(fullyFiltered);
+
+        const brandProducts = getFilteredProducts('brand');
+        const brands = [...new Set(brandProducts.map(p => (p.sub_linea||'GENERAL').toUpperCase()))].sort();
+        renderPills(containers.brand, brands, state.brand, 'brand');
+
+        const refProducts = getFilteredProducts('ref');
+        const refs = [...new Set(refProducts.map(p => p.referencia))].sort();
+        renderPills(containers.ref, refs, state.ref, 'ref');
+
+        const colorProducts = getFilteredProducts('color');
+        const colors = [...new Set(colorProducts.map(p => (p.color||'').toUpperCase()))].sort();
+        renderPills(containers.color, colors, state.color, 'color');
+
+        const sizeProducts = getFilteredProducts('size');
+        const sizes = [...new Set(sizeProducts.map(p => p.talla))].sort();
+        renderPills(containers.size, sizes, state.size, 'size');
+    }
+
+    const btnReset = document.getElementById('btn-reset-advanced');
+    if (btnReset) {
+        btnReset.onclick = () => {
+            state.brand = '';
+            state.ref = '';
+            state.color = '';
+            state.size = '';
+            updateDropdownOptions();
+        };
+    }
+
+    const btnSync = document.getElementById('btn-sync-catalog');
+    if (btnSync) {
+        btnSync.onclick = () => {
+            syncProductsFromServer();
+        };
+    }
+
+    updateDropdownOptions();
 }

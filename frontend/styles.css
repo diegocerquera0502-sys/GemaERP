@@ -1402,3 +1402,31 @@ select.modern-input option {
         display: none !important;
     }
 }
+
+/* Filtros avanzados */
+.filter-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.filter-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.pill-container {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+}
+/* Hide scrollbar for pills */
+.pill-container::-webkit-scrollbar {
+    height: 4px;
+}
+.pill-container::-webkit-scrollbar-thumb {
+    background-color: var(--border-color);
+    border-radius: 4px;
+}

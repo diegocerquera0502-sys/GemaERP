@@ -729,12 +729,12 @@ def obtener_clientes(activo: Optional[int] = None):
         if activo is None:
             cursor.execute(
                 "SELECT id, nit, nombre, telefono, email, ciudad, direccion, "
-                "cupo_credito, activo FROM clientes ORDER BY nombre ASC"
+                "activo FROM clientes ORDER BY nombre ASC"
             )
         else:
             cursor.execute(
                 "SELECT id, nit, nombre, telefono, email, ciudad, direccion, "
-                "cupo_credito, activo FROM clientes WHERE activo=? ORDER BY nombre ASC",
+                "activo FROM clientes WHERE activo=? ORDER BY nombre ASC",
                 (activo,)
             )
         rows = cursor.fetchall()
@@ -745,8 +745,7 @@ def obtener_clientes(activo: Optional[int] = None):
                 "id": r[0], "nit": r[1], "nombre": r[2],
                 "telefono": r[3] or "", "email": r[4] or "",
                 "ciudad": r[5] or "", "direccion": r[6] or "",
-                "cupo_credito": float(r[7]) if r[7] else 0.0,
-                "activo": bool(r[8])
+                "activo": bool(r[7])
             })
         return result
     except Exception as e:

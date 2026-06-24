@@ -118,60 +118,42 @@
                     <div class="pos-grid">
                         <!-- Panel Izquierdo: Catálogo de Zapatos -->
                         <div class="pos-catalog">
-                            
-                            <!-- WIZARD MÓVIL PARA FILTROS (Solo visible en pantallas pequeñas) -->
-                            <div id="mobile-filter-wizard" class="mobile-only-wizard" style="display: none;">
-                                <h3 style="margin-bottom: 12px; font-size: 14px; color: var(--text-main);">Asistente de Búsqueda</h3>
-                                
-                                <label>Búsqueda Libre (Opcional)</label>
-                                <input type="text" id="mob-filter-text" class="modern-input" placeholder="Ej. Puma, Blanco..." style="margin-bottom: 16px;">
-
-                                <label>1. Categoría</label>
-                                <select id="mob-filter-cat" class="modern-input">
-                                    <option value="">Todas las Categorías</option>
-                                </select>
-
-                                <label>2. Marca</label>
-                                <select id="mob-filter-brand" class="modern-input" disabled>
-                                    <option value="">Elige Categoría primero...</option>
-                                </select>
-
-                                <label>3. Referencia del Zapato</label>
-                                <select id="mob-filter-ref" class="modern-input" disabled>
-                                    <option value="">Elige Marca primero...</option>
-                                </select>
-
-                                <label>4. Color</label>
-                                <select id="mob-filter-color" class="modern-input" disabled>
-                                    <option value="">Elige Referencia primero...</option>
-                                </select>
-
-                                <label>5. Talla</label>
-                                <select id="mob-filter-size" class="modern-input" disabled>
-                                    <option value="">Elige Color primero...</option>
-                                </select>
-
-                                <button id="btn-apply-mob-filters" class="action-btn-primary" style="margin-top: 16px; width: 100%; padding: 12px; font-weight: bold; background: var(--primary-gradient);">
-                                    <i class="fa-solid fa-search"></i> Buscar Zapatos
+                            <!-- BOTONES SUPERIORES (Avanzado y Sincronizar) -->
+                            <div style="display: flex; gap: 10px; margin-bottom: 12px; align-items: center;">
+                                <button id="btn-toggle-advanced" style="background: #ffffff; border: 1px solid #ffffff; color: #111827; font-size: 11px; padding: 6px 16px; height: 32px; border-radius: 4px; font-weight: 700; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                    <i class="fa-solid fa-sliders"></i> Avanzado
                                 </button>
-                            </div>
-                            
-                            <!-- BOTÓN PARA VOLVER A LOS FILTROS -->
-                            <div id="mobile-change-filters-bar" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
-                                <span id="mob-active-filters-text" style="font-size: 11px; color: var(--secondary); font-weight: bold;"></span>
-                                <button id="btn-show-mob-wizard" class="action-btn-secondary" style="font-size: 11px; padding: 6px 12px;">
-                                    <i class="fa-solid fa-filter"></i> Cambiar Filtros
+                                <button id="btn-sync-catalog" style="background: transparent; border: 1px solid var(--primary); color: var(--primary); font-size: 11px; padding: 6px 12px; height: 32px; border-radius: 4px; font-weight: 600; cursor: pointer; transition: 0.2s;" title="Sincronizar Catálogo Offline">
+                                    <i class="fa-solid fa-cloud-arrow-down"></i> Sincronizar
                                 </button>
                             </div>
 
-                            <div class="filter-bar">
-                                <button class="filter-btn active" data-filter="all">Todos</button>
-                                <button class="filter-btn" data-filter="HOMBRE">Hombre</button>
-                                <button class="filter-btn" data-filter="MUJER">Mujer</button>
-                                <button class="filter-btn" data-filter="NIÑO">Niño</button>
-                                <button class="filter-btn" data-filter="NIÑA">Niña</button>
+                            <!-- PANEL AVANZADO OCULTO -->
+                            <div id="advanced-filters-panel" style="display: none; background-color: var(--bg-surface-hover); padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); margin-bottom: 12px;">
+                                <div style="display: flex; flex-direction: row; flex-wrap: wrap; gap: 16px; align-items: flex-start;">
+                                    <div class="filter-row">
+                                        <span class="filter-label">Marca</span>
+                                        <div class="pill-container" id="pill-container-brand"></div>
+                                    </div>
+                                    <div class="filter-row">
+                                        <span class="filter-label">Color</span>
+                                        <div class="pill-container" id="pill-container-color"></div>
+                                    </div>
+                                    <div class="filter-row">
+                                        <span class="filter-label">Talla</span>
+                                        <div class="pill-container" id="pill-container-size"></div>
+                                    </div>
+                                    <div class="filter-row">
+                                        <span class="filter-label">Referencia</span>
+                                        <div class="pill-container" id="pill-container-ref"></div>
+                                    </div>
+                                </div>
+                                <button id="btn-reset-advanced" class="action-btn-danger" style="margin-top: 12px; font-size: 11px; padding: 6px 12px;">
+                                    <i class="fa-solid fa-rotate-left"></i> Limpiar Filtros
+                                </button>
                             </div>
-                            
+
+                            <!-- CUADRÍCULA ORIGINAL -->
                             <div class="products-grid" id="pos-products-list">
                                 <!-- Zapatos cargados dinámicamente -->
                             </div>
