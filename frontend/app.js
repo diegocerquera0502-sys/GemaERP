@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
     checkLoginStatus();
     checkApiConnection();
-    populateFixedCatalogs();
+
 });
 
 // COMPROBACIÓN DE CONEXIÓN CON BACKEND API
@@ -538,7 +538,7 @@ function renderCatalog(filteredList = null, append = false) {
             </div>
         `;
         
-        card.onclick = () => showProductDetails(p);
+        card.onclick = () => addToCart(p);
         list.appendChild(card);
     });
 }
