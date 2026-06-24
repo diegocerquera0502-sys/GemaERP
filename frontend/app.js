@@ -1436,7 +1436,9 @@ function showThermalTicket(salePayload, totalVal) {
         totalBruto += brutoValue;
         totalIva += ivaValue;
         
-        const line = `${it.nombre.substring(0, 18).padEnd(18)} T:${it.talla.padEnd(2)} ${it.qty.toString().padStart(2)}x$${(it.precio/1000).toFixed(0)}k  $${(itemTotal/1000).toFixed(0)}k\n`;
+        const nameAndSize = `${it.nombre.substring(0, 24)} (T:${it.talla})`;
+        const qtyAndPrice = `  ${it.qty} x $${(it.precio).toLocaleString()} = $${(itemTotal).toLocaleString()}`;
+        const line = `${nameAndSize}\n${qtyAndPrice}\n`;
         itemsLines += line;
     });
 
@@ -1445,6 +1447,13 @@ function showThermalTicket(salePayload, totalVal) {
     
     const customerSelect = document.getElementById('cart-customer');
     const customerText = customerSelect.options[customerSelect.selectedIndex]?.text || 'CONSUMIDOR FINAL';
+    let cName = customerText;
+    let cNit = "";
+    if (customerText.includes(' - NIT ')) {
+        const parts = customerText.split(' - NIT ');
+        cName = parts[0];
+        cNit = `\nNIT: ${parts[1]}`;
+    }
     const userObj = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
     const dateStr = new Date().toLocaleString('es-CO');
 
@@ -1467,9 +1476,9 @@ function showThermalTicket(salePayload, totalVal) {
 Factura POS: POS-00234
 Fecha: ${dateStr}
 Cajero: ${userObj.nombre || 'CAJERO'}
-Cliente: ${customerText}
+Cliente: ${cName}${cNit}
 --------------------------------
-PRODUCTO           CANT.    SUB 
+DETALLE DE ARTÍCULOS
 --------------------------------
 ${itemsLines}--------------------------------
 Subtotal Bruto:   $ ${totalBruto.toLocaleString(undefined, {minimumFractionDigits: 2})}
