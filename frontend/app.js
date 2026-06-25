@@ -297,10 +297,13 @@ function applyTableRBAC() {
     const userStr = localStorage.getItem('apishoes_user');
     if (!userStr) return;
     const user = JSON.parse(userStr);
-    const adminOnlyCols = document.querySelectorAll('.admin-only-col');
-    adminOnlyCols.forEach(col => {
-        col.style.display = (user.rol === 'ADMIN') ? '' : 'none';
-    });
+    
+    if (user.rol !== 'ADMIN') {
+        const adminOnlyCols = document.querySelectorAll('.admin-only-col');
+        adminOnlyCols.forEach(col => {
+            col.style.setProperty('display', 'none', 'important');
+        });
+    }
 }
 
 // INICIALIZACIÓN DE DATOS REALES
@@ -564,18 +567,21 @@ function renderMatrixInventoryTable() {
     tbody.innerHTML = '';
 
     matrixProducts.forEach(p => {
-        const isLow = p.stock_actual <= 3;
+        const isLow = p.total_stock <= 3;
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><strong>${p.referencia}</strong></td>
             <td>${p.nombre}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.linea}</span></td>
-            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.stock_actual} pares</span></td>
+            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.total_stock} pares</span></td>
             <td><strong>$ ${p.precio_venta.toLocaleString()}</strong></td>
             <td class="admin-only-col" style="display:flex; gap: 8px;">
                 <button class="action-btn-primary" onclick="openMatrixModal('${p.referencia}')" title="Ver Matriz" style="margin: 0; padding: 4px 8px; font-size: 12px; background: var(--primary);">
                     <i class="fa-solid fa-grid-2"></i> Matriz
+                </button>
+                <button class="action-btn-primary" onclick="openEditShoeModal('${p.referencia}')" title="Editar Maestro" style="margin: 0; padding: 4px 8px; font-size: 12px; background: #e67e22;">
+                    <i class="fa-solid fa-pen"></i>
                 </button>
             </td>
         `;
@@ -1147,6 +1153,108 @@ function setupEventListeners() {
             alert('Error de conexión.');
         }
     });
+
+    // MODAL EDITAR ZAPATO MAESTRO
+    const modalEditShoe = document.getElementById('modal-edit-shoe-overlay');
+    const editPhotoFileInput = document.getElementById('edit-shoe-photo-file');
+    const editPhotoUrlInput = document.getElementById('edit-shoe-photo-url');
+    const editPhotoPreview = document.getElementById('edit-shoe-photo-preview');
+    const editPhotoPreviewIcon = document.getElementById('edit-shoe-photo-preview-icon');
+
+    window.openEditShoeModal = (referencia) => {
+        const p = matrixProducts.find(x => x.referencia === referencia);
+        if (!p) return;
+
+        document.getElementById('edit-shoe-ref').value = p.referencia;
+        document.getElementById('edit-shoe-name').value = p.nombre;
+        document.getElementById('edit-shoe-gender').value = p.linea;
+        document.getElementById('edit-shoe-brand').value = p.sub_linea;
+        document.getElementById('edit-shoe-price').value = p.precio_venta;
+        
+        if (p.imagen && p.imagen !== '/uploads/default_shoe.png') {
+            editPhotoUrlInput.value = p.imagen;
+            editPhotoPreview.style.backgroundImage = `url('${API_URL}${p.imagen}')`;
+            if (editPhotoPreviewIcon) editPhotoPreviewIcon.style.display = 'none';
+        } else {
+            editPhotoUrlInput.value = '';
+            editPhotoPreview.style.backgroundImage = "url('/uploads/default_shoe.png')";
+            if (editPhotoPreviewIcon) editPhotoPreviewIcon.style.display = 'block';
+        }
+
+        modalEditShoe.classList.add('active');
+    };
+
+    const closeEditShoeModal = () => {
+        modalEditShoe.classList.remove('active');
+        document.getElementById('form-edit-shoe').reset();
+    };
+
+    document.getElementById('btn-close-edit-shoe-modal')?.addEventListener('click', closeEditShoeModal);
+    document.getElementById('btn-cancel-edit-shoe')?.addEventListener('click', closeEditShoeModal);
+
+    editPhotoFileInput?.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const token = localStorage.getItem('apishoes_token');
+            const response = await fetch(`${API_URL}/productos/upload-image`, {
+                method: 'POST',
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                body: formData
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                editPhotoUrlInput.value = data.url;
+                editPhotoPreview.style.backgroundImage = `url('${API_URL}${data.url}')`;
+                if (editPhotoPreviewIcon) editPhotoPreviewIcon.style.display = 'none';
+            } else {
+                const err = await response.json();
+                alert(`Error al subir imagen: ${err.detail || 'Ocurrió un error.'}`);
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Error de red al intentar subir la imagen.');
+        }
+    });
+
+    document.getElementById('form-edit-shoe')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const referencia = document.getElementById('edit-shoe-ref').value;
+        const updateData = {
+            nombre: document.getElementById('edit-shoe-name').value.toUpperCase(),
+            linea: document.getElementById('edit-shoe-gender').value,
+            sub_linea: document.getElementById('edit-shoe-brand').value,
+            precio_venta: parseFloat(document.getElementById('edit-shoe-price').value),
+            imagen: editPhotoUrlInput.value || null
+        };
+
+        try {
+            const response = await apiFetch(`/productos/referencia/${referencia}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updateData)
+            });
+
+            if (response.ok) {
+                alert('¡Referencia actualizada con éxito!');
+                closeEditShoeModal();
+                loadProducts();
+                loadInventoryMatrix();
+            } else {
+                const data = await response.json();
+                alert(`Error: ${data.detail}`);
+            }
+        } catch (err) {
+            alert('Error de conexión.');
+        }
+    });
+
 
     // FILTROS DE CATEGORÍA POS
     const filterBtns = document.querySelectorAll('.filter-btn');

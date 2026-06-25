@@ -630,12 +630,55 @@
                         <label for="shoe-color">Color:</label>
                         <select id="shoe-color" class="modern-input" required>
                             <option value="">Selecciona un Color</option>
+                            <option value="BLANCO">BLANCO</option>
+                            <option value="NEGRO">NEGRO</option>
+                            <option value="AZUL">AZUL</option>
+                            <option value="ROJO">ROJO</option>
+                            <option value="GRIS">GRIS</option>
+                            <option value="CAFE">CAFÉ</option>
+                            <option value="BEIGE">BEIGE</option>
+                            <option value="AMARILLO">AMARILLO</option>
+                            <option value="VERDE">VERDE</option>
+                            <option value="ROSA">ROSA</option>
+                            <option value="MORADO">MORADO</option>
+                            <option value="NARANJA">NARANJA</option>
+                            <option value="MULTICOLOR">MULTICOLOR</option>
+                            <option value="SURTIDO">SURTIDO / VARIOS</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label for="shoe-size">Talla / Medida:</label>
                         <select id="shoe-size" class="modern-input" required>
                             <option value="">Selecciona una Talla</option>
+                            <option value="18">18</option>
+                            <option value="19">19</option>
+                            <option value="20">20</option>
+                            <option value="21">21</option>
+                            <option value="22">22</option>
+                            <option value="23">23</option>
+                            <option value="24">24</option>
+                            <option value="25">25</option>
+                            <option value="26">26</option>
+                            <option value="27">27</option>
+                            <option value="28">28</option>
+                            <option value="29">29</option>
+                            <option value="30">30</option>
+                            <option value="31">31</option>
+                            <option value="32">32</option>
+                            <option value="33">33</option>
+                            <option value="34">34</option>
+                            <option value="35">35</option>
+                            <option value="36">36</option>
+                            <option value="37">37</option>
+                            <option value="38">38</option>
+                            <option value="39">39</option>
+                            <option value="40">40</option>
+                            <option value="41">41</option>
+                            <option value="42">42</option>
+                            <option value="43">43</option>
+                            <option value="44">44</option>
+                            <option value="45">45</option>
+                            <option value="UNICA">ÚNICA</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -700,6 +743,74 @@
                 <div class="modal-footer">
                     <button type="button" class="btn-cancel" id="btn-cancel-shoe">Cancelar</button>
                     <button type="submit" class="btn-submit">Guardar Zapato</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: EDITAR ZAPATO MAESTRO -->
+    <div class="modal-overlay" id="modal-edit-shoe-overlay">
+        <div class="modal-box" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>Editar Maestro / Referencia</h2>
+                <button class="close-modal-btn" id="btn-close-edit-shoe-modal">&times;</button>
+            </div>
+            <form id="form-edit-shoe">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="edit-shoe-ref">Referencia (Solo Lectura):</label>
+                        <input type="text" id="edit-shoe-ref" disabled style="background-color: rgba(255,255,255,0.05); cursor: not-allowed; border-color: transparent;">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="edit-shoe-name">Nombre / Descripción Comercial:</label>
+                        <input type="text" id="edit-shoe-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-gender">Género / Línea:</label>
+                        <select id="edit-shoe-gender" required>
+                            <option value="HOMBRE">Hombre</option>
+                            <option value="MUJER">Mujer</option>
+                            <option value="NIÑO">Niño</option>
+                            <option value="NIÑA">Niña</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-brand">Marca:</label>
+                        <select id="edit-shoe-brand" required>
+                            <option value="ADIDAS">ADIDAS</option>
+                            <option value="NIKE">NIKE</option>
+                            <option value="PUMA">PUMA</option>
+                            <option value="LACOSTE">LACOSTE</option>
+                            <option value="HUGOBOSS">HUGOBOSS</option>
+                            <option value="NEWBALANCE">NEWBALANCE</option>
+                            <option value="REEBOOK">REEBOOK</option>
+                            <option value="LOUISVUITTON">LOUISVUITTON</option>
+                            <option value="GUCCI">GUCCI</option>
+                            <option value="ARMANI">ARMANI</option>
+                            <option value="GENERAL">OTRA / GENERAL</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-price">Precio de Venta (COP):</label>
+                        <input type="number" id="edit-shoe-price" required min="0">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="edit-shoe-photo-file">Foto del Modelo:</label>
+                        <div class="photo-upload-wrapper" style="display: flex; gap: 15px; align-items: center; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);">
+                            <div class="photo-preview" id="edit-shoe-photo-preview" style="width: 60px; height: 60px; border-radius: 6px; border: 1px dashed var(--border-color); display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; overflow: hidden; flex-shrink: 0;">
+                                <i class="fa-regular fa-image" id="edit-shoe-photo-preview-icon" style="font-size: 20px; color: var(--text-muted); display: none;"></i>
+                            </div>
+                            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                                <input type="file" id="edit-shoe-photo-file" accept="image/*" style="font-size: 12px; width: 100%; max-width: 250px; background: none; border: none; padding: 0;">
+                                <input type="hidden" id="edit-shoe-photo-url">
+                                <span style="font-size: 10px; color: var(--text-muted);">Dejar vacío para mantener la foto actual.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="btn-cancel-edit-shoe">Cancelar</button>
+                    <button type="submit" class="btn-submit" style="background: #e67e22;">Guardar Cambios</button>
                 </div>
             </form>
         </div>

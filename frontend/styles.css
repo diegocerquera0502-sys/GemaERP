@@ -1229,11 +1229,7 @@ select option {
 
 /* Columna visible sólo para administradores */
 .admin-only-col {
-    display: none !important;
-}
-
-body.is-admin .admin-only-col {
-    display: table-cell !important;
+    /* controlled by JS */
 }
 
 /* =====================================================================

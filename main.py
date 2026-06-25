@@ -126,6 +126,12 @@ class ItemCreate(BaseModel):
     punto_reorden: Optional[int] = 5
     imagen: Optional[str] = "/uploads/default_shoe.png"
 
+class ItemUpdate(BaseModel):
+    nombre: str
+    linea: Optional[str] = "ZAPATOS"
+    sub_linea: Optional[str] = "GENERAL"
+    precio_venta: float
+    imagen: Optional[str] = None
 
 # --- MODELOS CAJA Y DEVOLUCIONES ---
 class CajaAbrir(BaseModel):
@@ -457,6 +463,44 @@ def subir_imagen_producto(file: UploadFile = File(...)):
         return {"url": f"/uploads/{filename}"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error al subir imagen: {str(e)}")
+
+@app.put("/productos/referencia/{referencia}", tags=["Inventario"])
+def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_user: dict = Depends(require_admin)):
+    """Actualiza la información base (maestro) de todos los productos que compartan la misma referencia."""
+    try:
+        # Validar si existe la referencia
+        row = db.fetch_one("SELECT COUNT(*) as total FROM productos WHERE referencia = ?", (referencia,))
+        if not row or row["total"] == 0:
+            raise HTTPException(status_code=404, detail="Referencia no encontrada.")
+            
+        params = [
+            item.nombre.upper(),
+            item.linea.upper() if item.linea else "ZAPATOS",
+            item.sub_linea.upper() if item.sub_linea else "GENERAL",
+            item.precio_venta,
+            referencia
+        ]
+        
+        query = """
+            UPDATE productos 
+            SET nombre = ?, linea = ?, sub_linea = ?, precio_venta = ?
+        """
+        
+        if item.imagen:
+            query += ", imagen = ?"
+            params.insert(4, item.imagen)
+            
+        query += " WHERE referencia = ?"
+        
+        res = db.execute_query(query, tuple(params))
+        if not res:
+            raise HTTPException(status_code=400, detail="No se pudo actualizar la referencia.")
+            
+        return {"success": True, "message": "Referencia maestra actualizada correctamente."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/productos/{id}", tags=["Inventario"])
 def desactivar_producto(id: int, current_user: dict = Depends(require_admin)):
