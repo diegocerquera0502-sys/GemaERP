@@ -132,6 +132,11 @@ class ItemUpdate(BaseModel):
     sub_linea: Optional[str] = "GENERAL"
     precio_venta: float
     imagen: Optional[str] = None
+    color: Optional[str] = None
+    talla: Optional[str] = None
+    costo_promedio: Optional[float] = None
+    porcentaje_iva: Optional[float] = None
+    punto_reorden: Optional[int] = None
 
 # --- MODELOS CAJA Y DEVOLUCIONES ---
 class CajaAbrir(BaseModel):
@@ -363,7 +368,7 @@ def obtener_matriz_productos():
         cursor = conn.cursor()
         cursor.execute("""
             SELECT p.referencia, p.nombre, p.linea, p.sub_linea, p.precio_venta, p.imagen,
-                   SUM(COALESCE(e.cantidad, 0)) as total_stock
+                   SUM(COALESCE(e.cantidad, 0)) as total_stock, MAX(p.sku) as sku
             FROM productos p
             LEFT JOIN existencias e ON p.id = e.id_producto AND e.id_bodega = 1
             WHERE p.activo = 1
@@ -403,6 +408,7 @@ def obtener_matriz_productos():
                 "precio_venta": r[4],
                 "imagen": r[5] or "/uploads/default_shoe.png",
                 "total_stock": r[6],
+                "sku": r[7],
                 "variantes": variants_map.get(ref, [])
             })
         return formatted
@@ -477,8 +483,7 @@ def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_use
             item.nombre.upper(),
             item.linea.upper() if item.linea else "ZAPATOS",
             item.sub_linea.upper() if item.sub_linea else "GENERAL",
-            item.precio_venta,
-            referencia
+            item.precio_venta
         ]
         
         query = """
@@ -488,9 +493,30 @@ def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_use
         
         if item.imagen:
             query += ", imagen = ?"
-            params.insert(4, item.imagen)
+            params.append(item.imagen)
+            
+        if item.color:
+            query += ", ext_1 = ?"
+            params.append(item.color.upper())
+            
+        if item.talla:
+            query += ", ext_2 = ?"
+            params.append(item.talla)
+            
+        if item.costo_promedio is not None:
+            query += ", costo_promedio = ?"
+            params.append(item.costo_promedio)
+            
+        if item.porcentaje_iva is not None:
+            query += ", porcentaje_iva = ?"
+            params.append(item.porcentaje_iva)
+            
+        if item.punto_reorden is not None:
+            query += ", punto_reorden = ?"
+            params.append(item.punto_reorden)
             
         query += " WHERE referencia = ?"
+        params.append(referencia)
         
         res = db.execute_query(query, tuple(params))
         if not res:

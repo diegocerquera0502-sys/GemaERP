@@ -267,6 +267,7 @@
                         <table class="app-table">
                             <thead>
                                 <tr>
+                                    <th>SKU / Cod.</th>
                                     <th>Ref</th>
                                     <th>Nombre</th>
                                     <th>Línea</th>
@@ -793,6 +794,86 @@
                     <div class="form-group">
                         <label for="edit-shoe-price">Precio de Venta (COP):</label>
                         <input type="number" id="edit-shoe-price" required min="0">
+                    </div>
+                    
+                    <!-- NUEVOS CAMPOS AÑADIDOS -->
+                    <div class="form-group col-span-2" style="background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); padding: 10px; border-radius: 6px; margin-bottom: 10px;">
+                        <p style="color: #e74c3c; font-size: 11px; margin: 0;">
+                            <i class="fa-solid fa-triangle-exclamation"></i> <strong>PRECAUCIÓN:</strong> Modificar el <strong>Color</strong> o la <strong>Talla</strong> desde esta ventana maestra sobreescribirá esos valores para <strong>todas</strong> las existencias y variantes actuales de esta referencia. Úsalo solo si registraste una única variante o si deseas unificar todas bajo este mismo color/talla.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-shoe-color">Color:</label>
+                        <select id="edit-shoe-color" class="modern-input">
+                            <option value="">Mantener Color Actual</option>
+                            <option value="BLANCO">BLANCO</option>
+                            <option value="NEGRO">NEGRO</option>
+                            <option value="AZUL">AZUL</option>
+                            <option value="ROJO">ROJO</option>
+                            <option value="GRIS">GRIS</option>
+                            <option value="CAFE">CAFÉ</option>
+                            <option value="BEIGE">BEIGE</option>
+                            <option value="AMARILLO">AMARILLO</option>
+                            <option value="VERDE">VERDE</option>
+                            <option value="ROSA">ROSA</option>
+                            <option value="MORADO">MORADO</option>
+                            <option value="NARANJA">NARANJA</option>
+                            <option value="MULTICOLOR">MULTICOLOR</option>
+                            <option value="SURTIDO">SURTIDO / VARIOS</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-size">Talla / Medida:</label>
+                        <select id="edit-shoe-size" class="modern-input">
+                            <option value="">Mantener Talla Actual</option>
+                            <option value="18">18</option>
+                            <option value="19">19</option>
+                            <option value="20">20</option>
+                            <option value="21">21</option>
+                            <option value="22">22</option>
+                            <option value="23">23</option>
+                            <option value="24">24</option>
+                            <option value="25">25</option>
+                            <option value="26">26</option>
+                            <option value="27">27</option>
+                            <option value="28">28</option>
+                            <option value="29">29</option>
+                            <option value="30">30</option>
+                            <option value="31">31</option>
+                            <option value="32">32</option>
+                            <option value="33">33</option>
+                            <option value="34">34</option>
+                            <option value="35">35</option>
+                            <option value="36">36</option>
+                            <option value="37">37</option>
+                            <option value="38">38</option>
+                            <option value="39">39</option>
+                            <option value="40">40</option>
+                            <option value="41">41</option>
+                            <option value="42">42</option>
+                            <option value="43">43</option>
+                            <option value="44">44</option>
+                            <option value="45">45</option>
+                            <option value="UNICA">ÚNICA</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-cost">Costo Promedio (COP):</label>
+                        <input type="number" id="edit-shoe-cost" min="0" placeholder="Mantener actual">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-iva">IVA (%):</label>
+                        <select id="edit-shoe-iva">
+                            <option value="">Mantener actual</option>
+                            <option value="19">19% (Tarifa General)</option>
+                            <option value="5">5% (Tarifa Diferencial)</option>
+                            <option value="0">0% (Exento)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-reorder">Stock Mínimo (Punto de Reorden):</label>
+                        <input type="number" id="edit-shoe-reorder" min="0" placeholder="Mantener actual">
                     </div>
                     <div class="form-group col-span-2">
                         <label for="edit-shoe-photo-file">Foto del Modelo:</label>

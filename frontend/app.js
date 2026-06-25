@@ -571,6 +571,7 @@ function renderMatrixInventoryTable() {
         
         const tr = document.createElement('tr');
         tr.innerHTML = `
+            <td><span class="badge" style="background-color: rgba(255,255,255,0.05); color: var(--text-muted); font-size: 10px; font-family: monospace;">${p.sku || 'N/A'}</span></td>
             <td><strong>${p.referencia}</strong></td>
             <td>${p.nombre}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.linea}</span></td>
@@ -1171,6 +1172,17 @@ function setupEventListeners() {
         document.getElementById('edit-shoe-brand').value = p.sub_linea;
         document.getElementById('edit-shoe-price').value = p.precio_venta;
         
+        if (p.variantes && p.variantes.length === 1) {
+            document.getElementById('edit-shoe-color').value = p.variantes[0].color || '';
+            document.getElementById('edit-shoe-size').value = p.variantes[0].talla || '';
+        } else {
+            document.getElementById('edit-shoe-color').value = '';
+            document.getElementById('edit-shoe-size').value = '';
+        }
+        document.getElementById('edit-shoe-cost').value = '';
+        document.getElementById('edit-shoe-iva').value = '';
+        document.getElementById('edit-shoe-reorder').value = '';
+        
         if (p.imagen && p.imagen !== '/uploads/default_shoe.png') {
             editPhotoUrlInput.value = p.imagen;
             editPhotoPreview.style.backgroundImage = `url('${API_URL}${p.imagen}')`;
@@ -1233,6 +1245,18 @@ function setupEventListeners() {
             precio_venta: parseFloat(document.getElementById('edit-shoe-price').value),
             imagen: editPhotoUrlInput.value || null
         };
+        
+        const colorVal = document.getElementById('edit-shoe-color').value;
+        const sizeVal = document.getElementById('edit-shoe-size').value;
+        const costVal = document.getElementById('edit-shoe-cost').value;
+        const ivaVal = document.getElementById('edit-shoe-iva').value;
+        const reorderVal = document.getElementById('edit-shoe-reorder').value;
+        
+        if (colorVal) updateData.color = colorVal.toUpperCase();
+        if (sizeVal) updateData.talla = sizeVal;
+        if (costVal) updateData.costo_promedio = parseFloat(costVal);
+        if (ivaVal) updateData.porcentaje_iva = parseFloat(ivaVal);
+        if (reorderVal) updateData.punto_reorden = parseInt(reorderVal);
 
         try {
             const response = await apiFetch(`/productos/referencia/${referencia}`, {
