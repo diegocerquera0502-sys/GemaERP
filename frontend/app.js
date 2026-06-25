@@ -1758,18 +1758,18 @@ function renderOrdersTable(orders) {
     orders.forEach(po => {
         const tr = document.createElement('tr');
         
-        let actions = '';
+        let actions = `
+            <button class="action-btn-primary" onclick="viewPurchaseOrder(${po.id})" style="padding: 2px 6px; font-size: 11px; margin-right: 5px;" title="Ver Detalle"><i class="fa-solid fa-eye"></i></button>
+        `;
         if (po.estado === 'POR APROBACION') {
-            actions = `
+            actions += `
                 <button class="action-btn-primary" onclick="aprobarOC(${po.id})" style="padding: 2px 6px; font-size: 11px; background: #10b981; margin-right: 5px;">Aprobar</button>
                 <button class="action-btn-danger" onclick="anularOC(${po.id})" style="padding: 2px 6px; font-size: 11px; margin: 0; background: var(--danger-gradient);">Anular</button>
             `;
         } else if (po.estado === 'APROBADA') {
-            actions = `
+            actions += `
                 <button class="action-btn-primary" onclick="recibirOC(${po.id})" style="padding: 2px 6px; font-size: 11px; background: var(--secondary-gradient); margin: 0;">Recibir</button>
             `;
-        } else {
-            actions = '-';
         }
         
         tr.innerHTML = `
@@ -1784,6 +1784,54 @@ function renderOrdersTable(orders) {
         tbody.appendChild(tr);
     });
 }
+
+// Logic for Viewing Purchase Order Details
+window.viewPurchaseOrder = async (id) => {
+    try {
+        const response = await apiFetch(`/compras/ordenes/${id}`);
+        if (response.ok) {
+            const data = await response.json();
+            const header = data.header;
+            const items = data.items;
+            
+            document.getElementById('view-po-id').innerText = `OC-${header.id}`;
+            document.getElementById('view-po-provider').innerText = header.razon_social;
+            document.getElementById('view-po-nit').innerText = `NIT: ${header.nit}`;
+            document.getElementById('view-po-date').innerText = new Date(header.fecha_orden).toLocaleDateString();
+            document.getElementById('view-po-delivery').innerText = header.fecha_entrega ? new Date(header.fecha_entrega).toLocaleDateString() : 'N/A';
+            document.getElementById('view-po-status').innerText = header.estado;
+            document.getElementById('view-po-total').innerText = header.total_neto.toLocaleString();
+            
+            const tbody = document.getElementById('view-po-items-table');
+            tbody.innerHTML = '';
+            items.forEach(it => {
+                const tr = document.createElement('tr');
+                const nombreProd = it.nombre || 'Producto Eliminado/Desconocido';
+                const skuProd = it.sku || 'N/A';
+                tr.innerHTML = `
+                    <td>${nombreProd}</td>
+                    <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
+                    <td style="text-align: right; font-weight: 600;">${it.cantidad}</td>
+                    <td style="text-align: right;">$ ${it.precio_unitario.toLocaleString()}</td>
+                    <td style="text-align: right;">$ ${it.valor_iva.toLocaleString()} <span style="font-size: 10px; color: var(--text-muted);">(${it.porcentaje_iva}%)</span></td>
+                    <td style="text-align: right; font-weight: 700; color: var(--primary);">$ ${it.total_linea.toLocaleString()}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('modal-view-po-overlay').classList.add('active');
+        } else {
+            alert('Error al obtener los detalles de la OC');
+        }
+    } catch (e) {
+        console.error('Error visualizando OC:', e);
+        alert('Error de conexión al obtener detalles');
+    }
+};
+
+document.getElementById('btn-close-view-po-modal').addEventListener('click', () => {
+    document.getElementById('modal-view-po-overlay').classList.remove('active');
+});
 
 async function loadStockEntries() {
     try {
@@ -1816,10 +1864,60 @@ function renderEntriesTable(entries) {
             <td>${ent.numero_factura_prov}</td>
             <td><strong>$ ${ent.total_neto.toLocaleString()}</strong></td>
             <td>${ent.usuario_recibe}</td>
+            <td>
+                <button class="action-btn-primary" onclick="viewStockEntry(${ent.id})" style="padding: 2px 6px; font-size: 11px;" title="Ver Detalle"><i class="fa-solid fa-eye"></i></button>
+            </td>
         `;
         tbody.appendChild(tr);
     });
 }
+
+// Logic for Viewing Stock Entry Details
+window.viewStockEntry = async (id) => {
+    try {
+        const response = await apiFetch(`/compras/entradas/${id}`);
+        if (response.ok) {
+            const data = await response.json();
+            const header = data.header;
+            const items = data.items;
+            
+            document.getElementById('view-entry-id').innerText = `ENT-${header.id}`;
+            document.getElementById('view-entry-po').innerText = header.id_orden_compra ? `OC-${header.id_orden_compra}` : 'Ingreso Directo';
+            document.getElementById('view-entry-invoice').innerText = header.numero_factura_prov;
+            document.getElementById('view-entry-date').innerText = new Date(header.fecha_entrada).toLocaleString();
+            document.getElementById('view-entry-user').innerText = header.usuario_recibe;
+            document.getElementById('view-entry-total').innerText = header.total_neto.toLocaleString();
+            document.getElementById('view-entry-obs').innerText = header.observaciones || 'Sin observaciones.';
+            
+            const tbody = document.getElementById('view-entry-items-table');
+            tbody.innerHTML = '';
+            items.forEach(it => {
+                const tr = document.createElement('tr');
+                const nombreProd = it.nombre || 'Producto Eliminado/Desconocido';
+                const skuProd = it.sku || 'N/A';
+                tr.innerHTML = `
+                    <td>${nombreProd}</td>
+                    <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
+                    <td style="text-align: right; font-weight: 600;">${it.cantidad_recibida}</td>
+                    <td style="text-align: right;">$ ${it.precio_entrada.toLocaleString()}</td>
+                    <td style="text-align: right; font-weight: 700; color: var(--primary);">$ ${it.total_linea.toLocaleString()}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('modal-view-entry-overlay').classList.add('active');
+        } else {
+            alert('Error al obtener los detalles de la Entrada de Almacén');
+        }
+    } catch (e) {
+        console.error('Error visualizando Entrada:', e);
+        alert('Error de conexión al obtener detalles');
+    }
+};
+
+document.getElementById('btn-close-view-entry-modal').addEventListener('click', () => {
+    document.getElementById('modal-view-entry-overlay').classList.remove('active');
+});
 
 window.aprobarOC = async (id) => {
     if (confirm(`¿Está seguro de que desea APROBAR la orden de compra OC-${id}?`)) {

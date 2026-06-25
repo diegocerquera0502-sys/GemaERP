@@ -948,6 +948,13 @@ form {
 .form-group input:focus, .form-group select:focus {
     outline: none;
     border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+/* FIX: Ensure dropdown options have a solid dark background for contrast */
+select option {
+    background-color: var(--bg-surface);
+    color: var(--text-main);
 }
 
 .modal-footer {

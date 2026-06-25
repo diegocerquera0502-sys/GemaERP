@@ -186,7 +186,7 @@ class PurchaseOrderLogic:
         query_i = """
         SELECT d.cantidad, p.sku, p.nombre, d.precio_unitario, d.total_linea, d.porcentaje_iva, d.valor_iva, d.porcentaje_inc, d.valor_inc 
         FROM ordenes_compra_detalle d
-        JOIN productos p ON d.id_producto = p.id
+        LEFT JOIN productos p ON d.id_producto = p.id
         WHERE d.id_orden = ?
         """
         cursor.execute(query_i, (id_orden,))

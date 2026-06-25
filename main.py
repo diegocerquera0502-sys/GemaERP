@@ -1182,6 +1182,34 @@ def obtener_entradas(current_user: dict = Depends(require_admin)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/compras/entradas/{id}", tags=["Compras"])
+def obtener_detalle_entrada(id: int, current_user: dict = Depends(require_admin)):
+    """Obtiene el detalle y cabecera de una entrada de almacén."""
+    try:
+        # 1. Cabecera
+        q_header = """
+        SELECT e.*, u.nombre AS usuario_recibe 
+        FROM entradas_almacen e
+        JOIN usuarios u ON e.id_usuario_recibe = u.id
+        WHERE e.id = ?
+        """
+        header = db.fetch_one(q_header, (id,))
+        if not header:
+            raise HTTPException(status_code=404, detail="Entrada no encontrada.")
+            
+        # 2. Detalles (LEFT JOIN con productos por si se borraron)
+        q_items = """
+        SELECT d.cantidad_recibida, p.sku, p.nombre, d.precio_entrada, d.total_linea 
+        FROM entradas_almacen_detalle d
+        LEFT JOIN productos p ON d.id_producto = p.id
+        WHERE d.id_entrada = ?
+        """
+        items = db.fetch_all(q_items, (id,))
+        
+        return {"header": header, "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 # Servir archivos estáticos del frontend en la raíz
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 
