@@ -1,4 +1,4 @@
-﻿# JFStore - Registro de Sesiones de Trabajo
+# JFStore - Registro de Sesiones de Trabajo
 
 ## Sesion 1 — 21 Junio 2026
 
@@ -38,6 +38,33 @@
 
 ---
 
+## Sesion 2 — 24 Junio 2026 (Actual)
+
+### Problemas Encontrados y Resueltos
+
+#### Problema de Maquetación en Tabla de Proveedores y Usuarios
+- Causa: CSS de `display: flex` aplicado directamente sobre la celda `<td>` rompía el borde inferior en algunas filas.
+- Fix: Modificado `app.js` para envolver los botones de acción dentro de un `<div>` interno transparente, restaurando la estructura de la celda de tabla.
+
+#### Visualización del Detalle de Ajustes Manuales (El Ojo)
+- Petición: Se solicitaba un botón de ojo en el módulo de ajustes para ver las referencias afectadas.
+- Fix: Se creó el endpoint `GET /inventario/ajustes/{id}` en `main.py` y se vinculó al botón de ojo en el frontend (`app.js`) para desplegar un modal con el detalle.
+
+#### Falta de Actualización del Módulo de Inventarios
+- Causa: Tras realizar una Entrada de Almacén o un Ajuste, el inventario visual no reflejaba los cambios automáticamente debido a que `loadProducts()` dependía de la caché estática en IndexedDB.
+- Fix: Se añadió el parámetro `forceSync` a `loadProducts(true)` y se mandó llamar forzosamente a la sincronización tras confirmar entradas, traslados, ajustes y recepciones para invalidar la caché del navegador.
+
+### Archivos Modificados
+- `frontend/app.js`: Maquetación de tablas, lógica modal de Ajustes, corrección de caché de `loadProducts`.
+- `frontend/index.html`: Se agregó la cabecera "Acciones" a la tabla de ajustes.
+- `main.py`: Se agregó el endpoint para detalles de ajustes.
+
+### Estado al Cerrar
+- Los problemas visuales y de actualización en vivo fueron solucionados.
+- Cambios consolidados y fusionados en rama `main`.
+
+---
+
 ## Proxima Sesion — Por Hacer
 
 1. Reportes avanzados: graficas de ventas por periodo
@@ -50,7 +77,5 @@
 ```powershell
 cd C:\Users\LENOVO\Desktop\APIShoes
 git status                    # Ver cambios pendientes
-git checkout dev              # Cambiar a rama de desarrollo
 python main.py                # Levantar servidor
-python test_flujo_completo.py # Verificar que todo sigue OK
 ```

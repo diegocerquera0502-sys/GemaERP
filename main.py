@@ -837,6 +837,22 @@ def registrar_cliente(cli: CustomerCreate):
         raise HTTPException(status_code=400, detail=msg)
     return {"success": True, "message": msg}
 
+@app.put("/clientes/{id}", tags=["Clientes"])
+def actualizar_cliente(id: int, cli: CustomerCreate, current_user: dict = Depends(require_admin)):
+    """Actualiza un cliente existente."""
+    ok, msg = sales_logic.actualizar_cliente(
+        id_cliente=id,
+        nit=cli.nit,
+        nombre=cli.nombre.upper() if cli.nombre else "",
+        telefono=cli.telefono,
+        email=cli.email,
+        direccion=cli.direccion.upper() if cli.direccion else "",
+        ciudad=cli.ciudad.upper() if cli.ciudad else ""
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
 @app.delete("/clientes/{id}", tags=["Clientes"])
 def desactivar_cliente(id: int, current_user: dict = Depends(require_admin)):
     """Desactiva un cliente (baja logica)."""
@@ -1067,6 +1083,14 @@ def obtener_ajustes(current_user: dict = Depends(require_admin)):
     """Obtiene la lista de ajustes de inventario registrados."""
     try:
         return adj_logic.obtener_ajustes()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/inventario/ajustes/{id_ajuste}", tags=["Inventario Ajustes"])
+def obtener_detalle_ajuste(id_ajuste: int, current_user: dict = Depends(require_admin)):
+    """Obtiene el detalle de los productos de un ajuste de inventario."""
+    try:
+        return adj_logic.obtener_detalle_ajuste(id_ajuste)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

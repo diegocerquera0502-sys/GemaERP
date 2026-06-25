@@ -362,15 +362,19 @@ function setupNavigation() {
 }
 
 // CARGA DE DATOS DESDE LA API
-async function loadProducts() {
+async function loadProducts(forceSync = false) {
     try {
-        // 1. Try to load from IndexedDB first
-        const cachedProducts = await getProductsFromIDB();
+        let cachedProducts = null;
+        if (!forceSync) {
+            // 1. Try to load from IndexedDB first
+            cachedProducts = await getProductsFromIDB();
+        }
+        
         if (cachedProducts && cachedProducts.length > 0) {
             products = cachedProducts;
             console.log('Productos cargados desde IndexedDB (Offline cache)');
         } else {
-            // 2. If empty, fetch from server
+            // 2. If empty or forced, fetch from server
             await syncProductsFromServer();
         }
         
@@ -802,13 +806,15 @@ function renderSuppliersTable(suppliers) {
             <td>${p.ciudad || '-'}</td>
             <td>${p.lead_time_dias} días</td>
             <td><span class="badge ${p.activo ? 'badge-active' : 'badge-inactive'}">${p.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
-            <td class="admin-only-col" style="display:flex; gap: 8px;">
-                <button class="action-btn-primary" onclick="editarProveedor(${p.id}, '${p.nit}', '${p.razon_social}', '${p.telefono}', '', '', '${p.ciudad}', ${p.lead_time_dias})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
-                <button class="action-btn-danger" onclick="desactivarProveedor(${p.id}, ${p.activo})" title="Cambiar Estado" style="margin: 0; padding: 4px 8px; font-size: 12px;">
-                    <i class="fa-solid fa-power-off"></i>
-                </button>
+            <td class="admin-only-col">
+                <div style="display:flex; gap: 8px;">
+                    <button class="action-btn-primary" onclick="editarProveedor(${p.id}, '${p.nit}', '${p.razon_social}', '${p.telefono}', '', '', '${p.ciudad}', ${p.lead_time_dias})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="action-btn-danger" onclick="desactivarProveedor(${p.id}, ${p.activo})" title="Cambiar Estado" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                        <i class="fa-solid fa-power-off"></i>
+                    </button>
+                </div>
             </td>
         `;
         tbody.appendChild(tr);
@@ -840,9 +846,11 @@ function renderCustomersTable(customers) {
             <td>${c.email || '-'}</td>
             <td>${c.ciudad || '-'}</td>
             <td><span class="badge ${c.activo ? 'badge-active' : 'badge-inactive'}">${c.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
-            <td class="admin-only-col" style="display:flex; gap: 8px;">
-                ${editButton}
-                ${deleteButton}
+            <td class="admin-only-col">
+                <div style="display:flex; gap: 8px;">
+                    ${editButton}
+                    ${deleteButton}
+                </div>
             </td>
         `;
         tbody.appendChild(tr);
@@ -1144,7 +1152,7 @@ function setupEventListeners() {
             if (response.ok) {
                 alert('¡Zapato registrado con éxito en la base de datos!');
                 closeShoeModal();
-                loadProducts();
+                loadProducts(true);
                 loadInventoryMatrix();
             } else {
                 const data = await response.json();
@@ -1268,7 +1276,7 @@ function setupEventListeners() {
             if (response.ok) {
                 alert('¡Referencia actualizada con éxito!');
                 closeEditShoeModal();
-                loadProducts();
+                loadProducts(true);
                 loadInventoryMatrix();
             } else {
                 const data = await response.json();
@@ -1325,8 +1333,8 @@ function setupEventListeners() {
         let url = '/clientes';
         let method = 'POST';
         if (id) {
-            alert("La edición de clientes completa no está implementada en backend en esta iteración. Pero se puede inactivar.");
-            return;
+            url = `/clientes/${id}`;
+            method = 'PUT';
         }
         const response = await apiFetch(url, {
             method: method,
@@ -1334,15 +1342,16 @@ function setupEventListeners() {
             body: JSON.stringify(body)
         });
         if (response.ok) {
-            alert('Cliente registrado.');
+            alert(id ? 'Cliente actualizado.' : 'Cliente registrado.');
             closeCustomerModal();
-            loadClientes();
+            loadCustomers();
         } else {
             const err = await response.json();
             alert(`Error: ${err.detail}`);
         }
     } catch (err) {
-        alert('Error al registrar cliente.');
+        console.error(err);
+        alert('Error al guardar cliente: ' + err.message);
     }
 });
 
@@ -1641,7 +1650,7 @@ window.desactivarProducto = async (id) => {
             });
             if (response.ok) {
                 alert('Producto desactivado correctamente.');
-                loadProducts();
+                loadProducts(true);
                 loadInventoryMatrix();
             } else {
                 const err = await response.json();
@@ -1729,10 +1738,73 @@ function renderAdjustmentsTable(adjustments) {
             <td>Bodega Principal</td>
             <td>${adj.usuario_nombre || 'ADMIN'}</td>
             <td><strong>${totalFormatted}</strong></td>
+            <td>
+                <button class="action-btn-primary" onclick="viewAdjustment(${adj.id})" title="Ver Detalle" style="padding: 2px 6px; font-size: 11px;">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </td>
         `;
         tbody.appendChild(tr);
     });
 }
+
+// Logic for Viewing Adjustment Details
+window.viewAdjustment = async (id) => {
+    try {
+        const response = await apiFetch(`/inventario/ajustes/${id}`);
+        if (response.ok) {
+            const data = await response.json();
+            
+            // Re-fetch adjustments list to get metadata (bodega, motivo, etc.) since detail endpoint only returns items.
+            // A more optimized way would be to get metadata from `data`, but wait! `obtener_detalle_ajuste` only returns the items array!
+            // I need to fetch the adjustments list and find the adjustment metadata from there.
+            const listResponse = await apiFetch('/inventario/ajustes');
+            const listData = await listResponse.json();
+            const adjHeader = listData.find(a => a.id === id);
+            
+            if (!adjHeader) {
+                alert('No se encontró la cabecera del ajuste.');
+                return;
+            }
+            
+            document.getElementById('view-adj-id').innerText = `ADJ-${id}`;
+            document.getElementById('view-adj-motivo').innerText = adjHeader.motivo;
+            document.getElementById('view-adj-tipo').innerText = adjHeader.tipo_movimiento;
+            document.getElementById('view-adj-date').innerText = new Date(adjHeader.fecha).toLocaleString();
+            document.getElementById('view-adj-user').innerText = adjHeader.usuario_nombre || 'ADMIN';
+            document.getElementById('view-adj-bodega').innerText = adjHeader.bodega_nombre || 'Bodega Principal';
+            document.getElementById('view-adj-total').innerText = (adjHeader.total || 0).toLocaleString();
+            document.getElementById('view-adj-obs').innerText = adjHeader.observaciones || 'Sin observaciones.';
+            
+            const itemsBody = document.getElementById('view-adj-items-table');
+            itemsBody.innerHTML = '';
+            
+            data.forEach(it => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${it.nombre}</strong></td>
+                    <td>${it.sku}</td>
+                    <td style="text-align: right;">${it.cantidad}</td>
+                    <td style="text-align: right;">$ ${it.costo_unitario.toLocaleString()}</td>
+                    <td style="text-align: right;"><strong>$ ${it.total_linea.toLocaleString()}</strong></td>
+                `;
+                itemsBody.appendChild(tr);
+            });
+            
+            document.getElementById('modal-view-adj-overlay').classList.add('active');
+        } else {
+            alert('Error al obtener los detalles del Ajuste');
+        }
+    } catch (e) {
+        console.error('Error visualizando Ajuste:', e);
+        alert('Error de conexión al obtener detalles');
+    }
+};
+
+document.getElementById('btn-close-view-adj-modal').addEventListener('click', () => {
+    document.getElementById('modal-view-adj-overlay').classList.remove('active');
+});
+
 
 function populateAdjustmentProducts() {
     const select = document.getElementById('adj-item-prod');
@@ -1847,7 +1919,7 @@ document.getElementById('form-add-adjustment').addEventListener('submit', async 
             closeAdjustmentModal();
             adjLines = [];
             loadAdjustments();
-            loadProducts();
+            loadProducts(true);
                 loadInventoryMatrix();
         } else {
             const err = await response.json();
@@ -2438,7 +2510,7 @@ document.getElementById('form-add-entry').addEventListener('submit', async (e) =
             closeEntryModal();
             entryLines = [];
             loadPurchases();
-            loadProducts();
+            loadProducts(true);
                 loadInventoryMatrix();
         } else {
             const err = await response.json();
@@ -2499,11 +2571,13 @@ function renderUsersTable(users) {
             <td>${u.nombre}</td>
             <td><span class="badge badge-role">${u.rol}</span></td>
             <td><span class="badge ${u.activo ? 'badge-active' : 'badge-inactive'}">${u.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
-            <td class="admin-only-col" style="display:flex; gap: 8px;">
-                <button class="action-btn-primary" onclick="editarUsuario(${u.id}, '${u.username}', '${u.nombre}', '${u.rol}')" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
-                ${deleteButton}
+            <td class="admin-only-col">
+                <div style="display:flex; gap: 8px;">
+                    <button class="action-btn-primary" onclick="editarUsuario(${u.id}, '${u.username}', '${u.nombre}', '${u.rol}')" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    ${deleteButton}
+                </div>
             </td>
         `;
         tbody.appendChild(tr);
@@ -3023,7 +3097,7 @@ document.getElementById('form-traslado')?.addEventListener('submit', async (e) =
         if(res.ok) {
             alert('Traslado realizado con éxito');
             document.getElementById('form-traslado').reset();
-            loadProducts(); // Refresh stock
+            loadProducts(true); // Refresh stock
         } else {
             const err = await res.json();
             alert('Error: ' + err.detail);
@@ -3322,7 +3396,7 @@ document.getElementById('btn-confirm-devolucion')?.addEventListener('click', asy
             alert(data.message);
             document.getElementById('modal-devolucion-overlay').classList.remove('active');
             loadSalesHistory(); // Recargar historial de ventas
-            loadProducts(); // Recargar kardex/inventario
+            loadProducts(true); // Recargar kardex/inventario
         } else {
             alert("Error: " + data.detail);
         }

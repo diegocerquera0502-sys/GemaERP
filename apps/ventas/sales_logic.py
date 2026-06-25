@@ -48,6 +48,32 @@ class SalesLogic:
         finally:
             conn.close()
 
+    def actualizar_cliente(self, id_cliente, nit, nombre, telefono="", email="", direccion="", ciudad="BOGOTA"):
+        if id_cliente == 1:
+            return False, "No se puede editar el Consumidor Final."
+        conn = self.db.connect()
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                UPDATE clientes 
+                SET nit=?, nombre=?, telefono=?, email=?, direccion=?, ciudad=?
+                WHERE id=?
+            """, (
+                nit.upper() if nit else "", 
+                nombre.upper() if nombre else "", 
+                telefono, 
+                email, 
+                direccion.upper() if direccion else "", 
+                ciudad.upper() if ciudad else "", 
+                id_cliente
+            ))
+            conn.commit()
+            return True, "Cliente actualizado exitosamente"
+        except sqlite3.IntegrityError:
+            return False, "El NIT ya está en uso por otro cliente"
+        finally:
+            conn.close()
+
     # --- MÓDULO DE CAJA (TURNOS) ---
     def obtener_turno_activo(self, id_usuario):
         conn = self.db.connect()
