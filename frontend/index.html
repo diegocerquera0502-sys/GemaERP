@@ -483,9 +483,29 @@
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
                     </div>
-                </section>
+                </div>
+
+                <div style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 12px; font-family: 'Outfit', sans-serif;"><i class="fa-solid fa-money-bill-transfer" style="color: var(--primary);"></i> Auditoría de Gastos de Caja</h3>
+                    <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Tipo</th>
+                                    <th>Monto</th>
+                                    <th>Concepto</th>
+                                    <th>Asesor</th>
+                                </tr>
+                            </thead>
+                            <tbody id="report-movimientos-table-body">
+                                <!-- Cargado dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
 
                 <!-- PESTAÑA: AJUSTES DE INVENTARIO -->
                 <section id="tab-ajustes" class="tab-pane">
@@ -1375,7 +1395,7 @@
                         <tr>
                             <th>Zapato</th>
                             <th>SKU</th>
-                            <th style="text-align: right;">Cant.</th>
+                            <th style=\"text-align: right;\">Cantidades</th>
                             <th style="text-align: right;">Costo Unit.</th>
                             <th style="text-align: right;">IVA</th>
                             <th style="text-align: right;">Subtotal</th>

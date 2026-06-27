@@ -140,9 +140,19 @@ class SalesLogic:
         monto_ap = float(caja[0])
         conn.close()
         
-        # 2. Calcular ventas en efectivo
+        # 2. Calcular ventas en efectivo y movimientos manuales
         tot_ef, _, _ = self.calcular_ventas_turno(id_caja_turno)
-        monto_calculado = monto_ap + tot_ef
+        
+        conn_mov = self.db.connect()
+        cursor_mov = conn_mov.cursor()
+        cursor_mov.execute("SELECT SUM(monto) FROM cajas_movimientos WHERE id_caja_turno = ? AND tipo_movimiento = 'INGRESO'", (id_caja_turno,))
+        tot_ingresos = cursor_mov.fetchone()[0] or 0.0
+        
+        cursor_mov.execute("SELECT SUM(monto) FROM cajas_movimientos WHERE id_caja_turno = ? AND tipo_movimiento = 'EGRESO'", (id_caja_turno,))
+        tot_egresos = cursor_mov.fetchone()[0] or 0.0
+        conn_mov.close()
+
+        monto_calculado = monto_ap + tot_ef + float(tot_ingresos) - float(tot_egresos)
         
         fecha_hoy = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         

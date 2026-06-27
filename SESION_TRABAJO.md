@@ -100,3 +100,28 @@ python main.py                # Levantar servidor
 ### Estado al Cerrar
 - UI más limpia, con separación clara de catálogo de productos (creación/edición) vs módulo de inventario (existencias físicas).
 - Sistema de variantes operativo.
+
+---
+
+## Sesion 4 — 27 Junio 2026
+
+### Mejoras Funcionales y Arquitectónicas
+- **Gestión de Caja en POS**: Bloqueo estricto del módulo POS si el cajero no tiene un turno de caja abierto.
+- **Bug Fix Crítico (Error 500)**: Se corrigió la consulta de base de datos en `estado_caja` (`main.py`) inyectando `conn.row_factory = sqlite3.Row` para evitar el crasheo `tuple indices must be integers`.
+- **Caché de Navegador**: Se añadió bypass de caché en el fetch de estado de caja para evitar que el UI se quede pegado mostrando "Caja Cerrada" a pesar del éxito en la base de datos.
+- **Auditoría de Movimientos Menores**: 
+  - Se modificó la tabla `cajas_movimientos` agregando `id_usuario`.
+  - Se implementó una mini-tabla dentro del panel de Caja para mostrar los gastos/ingresos ingresados en el turno en tiempo real.
+  - Se añadió un reporte gerencial "Auditoría de Gastos de Caja" para visualizar de manera histórica y cruzada todos los gastos (quién y en qué).
+- **Corrección Fórmula de Arqueo**: Se integró el conteo de *Ingresos Extra* y *Egresos* al cálculo de Cierre de Caja.
+
+### Archivos Modificados
+- `main.py`: Nuevos endpoints para reporte de movimientos de caja y corrección de sqlite3.Row.
+- `database/schema_v1.sql`: Actualización de tabla `cajas_movimientos` con `id_usuario`.
+- `apps/ventas/sales_logic.py`: Fórmula de cálculo de cierre de caja.
+- `frontend/app.js`: Lógica de validación, fetch sin caché y actualización de UI de Caja y Reportes.
+- `frontend/index.html`: Nueva tabla en `#tab-reportes`.
+
+### Estado al Cerrar
+- POS completamente blindado a las políticas de Arqueo de Caja.
+- Auditoría 100% visible para control de gastos menores.

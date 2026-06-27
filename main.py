@@ -627,9 +627,7 @@ def registrar_venta(venta: SaleCreate):
         # 1. Asegurar turno de caja abierto
         turno = sales_logic.obtener_turno_activo(id_usuario=venta.id_usuario_vende)
         if not turno:
-            ok_caja, msg_caja = sales_logic.abrir_turno_caja(id_usuario=venta.id_usuario_vende, monto_apertura=100000.00)
-            if not ok_caja:
-                raise HTTPException(status_code=400, detail=f"No se pudo abrir turno de caja: {msg_caja}")
+            raise HTTPException(status_code=400, detail="No hay un turno de caja abierto. Debe abrir caja antes de facturar.")
 
         # 2. Formatear items a tuplas requeridas por sales_logic: (id_p, cant, precio, ext_1, ext_2)
         items_tuplas = []
@@ -693,6 +691,8 @@ def registrar_venta(venta: SaleCreate):
 def estado_caja(id_usuario: int):
     try:
         conn = db.connect()
+        import sqlite3
+        conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         cursor.execute("SELECT id, monto_apertura, fecha_apertura FROM cajas_turnos WHERE id_usuario = ? AND estado = 'ABIERTA'", (id_usuario,))
         row = cursor.fetchone()
@@ -747,6 +747,24 @@ def movimiento_caja(body: MovimientoCaja):
         ''', (body.id_caja_turno, body.id_usuario, body.tipo_movimiento.upper(), body.monto, body.concepto))
         conn.commit()
         return {"success": True, "message": f"{body.tipo_movimiento} registrado correctamente."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/ventas/caja/movimientos/{id_caja_turno}", tags=["Caja"])
+def obtener_movimientos_caja(id_caja_turno: int):
+    try:
+        conn = db.connect()
+        import sqlite3
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT m.*, u.nombre as usuario_nombre
+            FROM cajas_movimientos m
+            LEFT JOIN usuarios u ON m.id_usuario = u.id
+            WHERE m.id_caja_turno = ?
+            ORDER BY m.fecha DESC
+        ''', (id_caja_turno,))
+        return [dict(row) for row in cursor.fetchall()]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -1025,6 +1043,24 @@ def reportes_asesores(current_user: dict = Depends(require_admin)):
         ORDER BY total_ventas DESC
         """
         return db.fetch_all(query)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/reportes/caja_movimientos", tags=["Reportes"])
+def reporte_caja_movimientos():
+    try:
+        conn = db.connect()
+        import sqlite3
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT m.*, u.nombre as usuario_nombre
+            FROM cajas_movimientos m
+            LEFT JOIN usuarios u ON m.id_usuario = u.id
+            ORDER BY m.fecha DESC
+            LIMIT 100
+        ''')
+        return [dict(row) for row in cursor.fetchall()]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

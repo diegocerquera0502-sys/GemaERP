@@ -322,6 +322,7 @@ async function initApp() {
             await loadSuppliers();
             updateReports();
         }
+        cargarEstadoCaja(user.id);
     }
 }
 
@@ -433,6 +434,7 @@ async function updateReports() {
     // Cargar reportes detallados
     await loadAsesoresReport();
     await loadVentasRecientes();
+    await loadCajaMovimientosReport();
 }
 
 function fallbackReports() {
@@ -2100,7 +2102,11 @@ window.viewPurchaseOrder = async (id) => {
                     </div>
                 </td>
                     <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
-                    <td style="text-align: right; font-weight: 600;">${it.cantidad}</td>
+<td style="text-align: right;">
+    <div style="font-size: 13px; font-weight: 600;" title="Pedido">P: ${it.cantidad}</div>
+    <div style="font-size: 11px; color: #10b981;" title="Entregado">E: ${it.cantidad_recibida || 0}</div>
+    <div style="font-size: 11px; color: #f43f5e;" title="Pendiente">P: ${(it.cantidad) - (it.cantidad_recibida || 0)}</div>
+</td>
                     <td style="text-align: right;">$ ${it.precio_unitario.toLocaleString()}</td>
                     <td style="text-align: right;">$ ${it.valor_iva.toLocaleString()} <span style="font-size: 10px; color: var(--text-muted);">(${it.porcentaje_iva}%)</span></td>
                     <td style="text-align: right; font-weight: 700; color: var(--primary);">$ ${it.total_linea.toLocaleString()}</td>
@@ -2908,6 +2914,37 @@ async function loadAsesoresReport() {
     }
 }
 
+async function loadCajaMovimientosReport() {
+    try {
+        const response = await apiFetch('/reportes/caja_movimientos');
+        if (response.ok) {
+            const data = await response.json();
+            const tbody = document.getElementById('report-movimientos-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Sin registros de movimientos de caja.</td></tr>';
+                return;
+            }
+
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.fecha}</td>
+                    <td><strong style="color: ${item.tipo_movimiento === 'INGRESO' ? 'var(--success)' : 'var(--danger)'}">${item.tipo_movimiento}</strong></td>
+                    <td><strong>$ ${item.monto.toLocaleString()}</strong></td>
+                    <td>${item.concepto}</td>
+                    <td>${item.usuario_nombre || 'N/A'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    } catch (e) {
+        console.error('Error al cargar reporte de movimientos de caja:', e);
+    }
+}
+
 async function loadVentasRecientes() {
     try {
         const response = await apiFetch('/ventas');
@@ -3385,11 +3422,24 @@ async function cargarEstadoCaja(userId) {
     bodyEl.innerHTML = '<div style="text-align: center; padding: 20px;">Cargando...</div>';
     
     try {
-        const res = await apiFetch(`/ventas/caja/estado/${userId}`);
+        const res = await apiFetch(`/ventas/caja/estado/${userId}?t=${Date.now()}`);
         const data = await res.json();
         
         if(data.abierta) {
             currentCajaTurnoId = data.id_turno;
+            
+            // Desbloquear POS
+            const posList = document.getElementById('pos-products-list');
+            if (posList) {
+                posList.style.pointerEvents = 'auto';
+                posList.style.opacity = '1';
+            }
+            const btnCheckout = document.getElementById('btn-checkout');
+            if (btnCheckout) {
+                btnCheckout.disabled = false;
+                btnCheckout.innerText = 'Pagar';
+            }
+
             bodyEl.innerHTML = `
                 <div style="background: var(--bg-surface-hover); padding: 16px; border-radius: var(--radius-md); margin-bottom: 16px;">
                     <h3 style="color: var(--success); margin-bottom: 12px;"><i class="fa-solid fa-lock-open"></i> Caja Abierta</h3>
@@ -3414,6 +3464,10 @@ async function cargarEstadoCaja(userId) {
                     </div>
                 </div>
                 
+                <div id="caja-movimientos-container" style="margin-bottom: 16px; max-height: 150px; overflow-y: auto;">
+                    <!-- Movimientos del turno cargados por JS -->
+                </div>
+
                 <div style="border-top: 1px solid var(--border-color); padding-top: 16px;">
                     <h4>Cerrar Turno (Arqueo Ciego)</h4>
                     <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">Ingrese el efectivo total que hay físicamente en la caja ahora mismo.</p>
@@ -3423,8 +3477,43 @@ async function cargarEstadoCaja(userId) {
                     </div>
                 </div>
             `;
+
+            // Cargar movimientos
+            try {
+                const movRes = await apiFetch(`/ventas/caja/movimientos/${data.id_turno}?t=${Date.now()}`);
+                const movData = await movRes.json();
+                const container = document.getElementById('caja-movimientos-container');
+                if(movData.length > 0) {
+                    let rows = movData.map(m => `
+                        <div style="display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid var(--border-color);">
+                            <span>${m.fecha.split(' ')[1]} - ${m.concepto}</span>
+                            <strong style="color: ${m.tipo_movimiento === 'INGRESO' ? 'var(--success)' : 'var(--danger)'}">
+                                ${m.tipo_movimiento === 'INGRESO' ? '+' : '-'}$${m.monto.toLocaleString()}
+                            </strong>
+                        </div>
+                    `).join('');
+                    container.innerHTML = `<strong style="font-size:13px;">Movimientos del Turno:</strong><br>${rows}`;
+                } else {
+                    container.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">No hay movimientos extra registrados en este turno.</span>';
+                }
+            } catch(e) {
+                console.error("Error al cargar movimientos:", e);
+            }
         } else {
             currentCajaTurnoId = null;
+            
+            // Bloquear POS
+            const posList = document.getElementById('pos-products-list');
+            if (posList) {
+                posList.style.pointerEvents = 'none';
+                posList.style.opacity = '0.5';
+            }
+            const btnCheckout = document.getElementById('btn-checkout');
+            if (btnCheckout) {
+                btnCheckout.disabled = true;
+                btnCheckout.innerText = 'ABRA CAJA PARA FACTURAR';
+            }
+
             bodyEl.innerHTML = `
                 <div style="background: var(--bg-surface-hover); padding: 16px; border-radius: var(--radius-md); text-align: center;">
                     <h3 style="color: var(--danger); margin-bottom: 12px;"><i class="fa-solid fa-lock"></i> Caja Cerrada</h3>

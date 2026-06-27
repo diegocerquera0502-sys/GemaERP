@@ -755,3 +755,14 @@ CREATE TABLE IF NOT EXISTS mrp_corridas_detalle (
     FOREIGN KEY (id_producto) REFERENCES productos(id),
     FOREIGN KEY (id_bodega) REFERENCES bodegas(id)
 );
+
+-- 25. Cajas Movimientos
+CREATE TABLE IF NOT EXISTS cajas_movimientos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_caja_turno INTEGER NOT NULL,
+    id_usuario INTEGER NOT NULL,
+    tipo_movimiento TEXT NOT NULL,
+    monto DECIMAL(18, 2) NOT NULL,
+    concepto TEXT,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
