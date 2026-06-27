@@ -1159,7 +1159,9 @@ def obtener_detalle_orden(id: int, current_user: dict = Depends(require_admin)):
                 "precio_unitario": it[3],
                 "total_linea": it[4],
                 "porcentaje_iva": it[5],
-                "valor_iva": it[6]
+                "valor_iva": it[6],
+                "cantidad_recibida": it[9] if len(it) > 9 else 0,
+                "id_producto": it[10] if len(it) > 10 else 0
             })
         return {"header": header, "items": formatted_items}
     except Exception as e:
@@ -1257,9 +1259,26 @@ def registrar_entrada(entry: StockEntryCreate, current_user: dict = Depends(requ
                 if not ok_mov:
                     raise Exception(f"Error al registrar movimiento: {msg_mov}")
 
-            # 4. Si hay id_orden_compra, cambiar su estado a RECIBIDA
+                # Acumular cantidad_recibida si está vinculada a una OC
+                if entry.id_orden_compra:
+                    cursor.execute("""
+                        UPDATE ordenes_compra_detalle 
+                        SET cantidad_recibida = cantidad_recibida + ? 
+                        WHERE id_orden = ? AND id_producto = ?
+                    """, (it.cantidad_recibida, entry.id_orden_compra, it.id_producto))
+
+            # 4. Si hay id_orden_compra, evaluar y cambiar su estado
             if entry.id_orden_compra:
-                cursor.execute("UPDATE ordenes_compra SET estado = 'RECIBIDA' WHERE id = ?", (entry.id_orden_compra,))
+                cursor.execute("SELECT cantidad, cantidad_recibida FROM ordenes_compra_detalle WHERE id_orden = ?", (entry.id_orden_compra,))
+                po_lines = cursor.fetchall()
+                all_completed = True
+                for line in po_lines:
+                    if line[1] < line[0]:
+                        all_completed = False
+                        break
+                
+                nuevo_estado = "COMPLETADA" if all_completed else "PARCIAL"
+                cursor.execute("UPDATE ordenes_compra SET estado = ? WHERE id = ?", (nuevo_estado, entry.id_orden_compra,))
 
             conn.commit()
             return {"success": True, "message": f"Entrada ENT-{id_entrada} registrada correctamente."}

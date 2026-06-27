@@ -556,15 +556,7 @@ function renderCatalog(filteredList = null, append = false) {
 }
 
 async function loadInventoryMatrix() {
-    try {
-        const response = await apiFetch('/productos/matriz');
-        if (response.ok) {
-            matrixProducts = await response.json();
-            renderMatrixInventoryTable();
-        }
-    } catch (e) {
-        console.error("Error loading matrix:", e);
-    }
+    renderInventoryTable();
 }
 
 function renderMatrixInventoryTable() {
@@ -718,94 +710,61 @@ function renderInventoryTable() {
     tbody.innerHTML = '';
 
     // Obtener valores de los filtros
-    
     const textFilter = (document.getElementById('filter-inv-text')?.value || '').toLowerCase();
     const marcaFilter = (document.getElementById('filter-inv-marca')?.value || '').toUpperCase();
-
     const lineaFilter = (document.getElementById('filter-inv-linea')?.value || '').toUpperCase();
     const stockFilter = document.getElementById('filter-inv-stock')?.value || '';
 
-    // Agrupar productos por Referencia (Matrix Grouping)
-    const groupedProducts = {};
-    
-    products.forEach(p => {
-        const ref = p.referencia || p.sku || 'SIN-REF';
-        if (!groupedProducts[ref]) {
-            groupedProducts[ref] = {
-                referencia: ref,
-                nombre: p.nombre,
-                linea: p.linea || 'ZAPATOS',
-                marca: p.sub_linea || '',
-                precio_venta: p.precio_venta,
-                stock_total: 0,
-                activos: 0,
-                variantes: []
-            };
-        }
-        groupedProducts[ref].stock_total += p.stock_actual;
-        if(p.activo) groupedProducts[ref].activos++;
-        groupedProducts[ref].variantes.push(p);
-    });
-
-    const groupedArray = Object.values(groupedProducts);
-
-    // Filtrar la matriz agrupada
-    const filteredArray = groupedArray.filter(g => {
+    // Filtrar productos individualmente
+    const filteredArray = products.filter(p => {
+        if (marcaFilter && (p.sub_linea||p.marca||'').toUpperCase() !== marcaFilter) return false;
+        if (textFilter && !(p.referencia||'').toLowerCase().includes(textFilter) && !(p.nombre||'').toLowerCase().includes(textFilter)) return false;
+        if (lineaFilter && (p.linea||'').toUpperCase() !== lineaFilter) return false;
         
-        // Filtro de Marca
-        if (marcaFilter && g.marca.toUpperCase() !== marcaFilter) {
-            return false;
-        }
-        // Filtro de Texto (Busca en ref o nombre)
-
-        if (textFilter && !g.referencia.toLowerCase().includes(textFilter) && !g.nombre.toLowerCase().includes(textFilter)) {
-            return false;
-        }
-        // Filtro de Línea
-        if (lineaFilter && g.linea.toUpperCase() !== lineaFilter) {
-            return false;
-        }
-        // Filtro de Stock
-        if (stockFilter === '' && g.stock_total <= 0) return false; // Por defecto solo mostrar items con existencia
-        if (stockFilter === 'con_stock' && g.stock_total <= 0) return false;
-        if (stockFilter === 'bajo_stock' && (g.stock_total <= 0 || g.stock_total > 3)) return false;
-        if (stockFilter === 'sin_stock' && g.stock_total > 0) return false;
+        const st = p.stock_actual || 0;
+        if (stockFilter === '' && st <= 0) return false; // Por defecto solo mostrar items con existencia
+        if (stockFilter === 'con_stock' && st <= 0) return false;
+        if (stockFilter === 'bajo_stock' && (st <= 0 || st > 3)) return false;
+        if (stockFilter === 'sin_stock' && st > 0) return false;
 
         return true;
     });
 
     // Renderizar
     filteredArray.forEach(g => {
-        const isLow = g.stock_total <= 3 && g.stock_total > 0;
-        const isOut = g.stock_total === 0;
-        
+        const isLow = g.stock_actual <= 3 && g.stock_actual > 0;
+        const isOut = g.stock_actual === 0;
+
         let stockBadgeClass = 'badge-active';
         if (isLow) stockBadgeClass = 'badge-warning';
         if (isOut) stockBadgeClass = 'badge-inactive';
 
         const tr = document.createElement('tr');
+        const nombreExt = `<div style="display:flex; flex-direction:column; gap:4px;">
+            <span>${g.nombre}</span>
+            <small style="color:var(--text-muted); font-size:11px;">Color: <strong style="color:var(--text-main)">${g.color || 'N/A'}</strong> | Talla: <strong style="color:var(--text-main)">${g.talla || 'N/A'}</strong></small>
+        </div>`;
+
         tr.innerHTML = `
+            <td><span class="badge" style="background-color: rgba(255,255,255,0.05); color: var(--text-muted); font-size: 10px; font-family: monospace;">${g.sku || 'N/A'}</span></td>
             <td><strong>${g.referencia}</strong></td>
-            <td>${g.nombre}</td>
+            <td>${nombreExt}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
-            <td><span class="badge ${stockBadgeClass}">${g.stock_total} pares</span></td>
+            <td><span class="badge ${stockBadgeClass}">${g.stock_actual} pares</span></td>
             <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
-            <td class="admin-only-col" style="display:flex; justify-content: center; gap: 8px;">
-                <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula de Tallas y Colores" style="padding: 6px 12px; font-size: 12px; background: var(--primary);">
-                    <i class="fa-solid fa-table-cells"></i> Matriz
-                </button>
-            </td>
+            <td class="admin-only-col" style="text-align: center; vertical-align: middle;">-</td>
         `;
         tbody.appendChild(tr);
     });
-    
+
     // Si no hay resultados
     if (filteredArray.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
     }
 
     applyTableRBAC();
 }
+
 
 // LOGICA DEL MODAL DE MATRIZ
 function verMatriz(referencia) {
@@ -2503,7 +2462,7 @@ async function populateEntryPOReferences() {
         const response = await apiFetch('/compras/ordenes');
         if (response.ok) {
             const orders = await response.json();
-            const approved = orders.filter(o => o.estado === 'APROBADA');
+            const approved = orders.filter(o => o.estado === 'APROBADA' || o.estado === 'PARCIAL');
             approved.forEach(o => {
                 const option = document.createElement('option');
                 option.value = o.id;
@@ -2537,7 +2496,7 @@ function renderEntryLines() {
     entryLines.forEach((line, index) => {
         const tr = document.createElement('tr');
         const prod = products.find(p => p.id === line.id_producto);
-        const prodName = prod ? prod.nombre : `Producto ID ${line.id_producto}`;
+        const prodName = line.nombre || (prod ? prod.nombre : `Producto ID ${line.id_producto}`);
         const total = line.cantidad_recibida * line.precio_entrada;
         
         let actionCol = '';
@@ -2553,9 +2512,23 @@ function renderEntryLines() {
             actionCol = '<td>-</td>';
         }
         
+        let qtyCol = `<td>${line.cantidad_recibida}</td>`;
+        if (isPoBound) {
+            qtyCol = `<td>
+                <input type="number" 
+                       class="modern-input" 
+                       style="width: 70px; padding: 4px; text-align: center;" 
+                       min="0" 
+                       max="${line.max_pendiente || line.cantidad_recibida}" 
+                       value="${line.cantidad_recibida}" 
+                       onchange="updateEntryQty(${index}, this.value)"
+                >
+            </td>`;
+        }
+        
         tr.innerHTML = `
             <td>${prodName}</td>
-            <td>${line.cantidad_recibida}</td>
+            ${qtyCol}
             <td>$ ${line.precio_entrada.toLocaleString()}</td>
             <td>$ ${total.toLocaleString()}</td>
             ${actionCol}
@@ -2566,6 +2539,18 @@ function renderEntryLines() {
 
 window.removeEntryLine = (index) => {
     entryLines.splice(index, 1);
+    renderEntryLines();
+};
+
+window.updateEntryQty = (index, newVal) => {
+    let val = parseFloat(newVal);
+    if (isNaN(val) || val < 0) val = 0;
+    const maxVal = entryLines[index].max_pendiente;
+    if (maxVal !== undefined && val > maxVal) {
+        val = maxVal;
+        alert(`No puedes recibir más de lo pendiente (${maxVal}).`);
+    }
+    entryLines[index].cantidad_recibida = val;
     renderEntryLines();
 };
 
@@ -2587,13 +2572,23 @@ document.getElementById('entry-po-ref').addEventListener('change', async (e) => 
         if (response.ok) {
             const data = await response.json();
             entryLines = data.items.map(it => {
-                const prod = products.find(p => p.sku === it.sku);
+                const recibida = it.cantidad_recibida || 0;
+                const pendiente = it.cantidad - recibida;
                 return {
-                    id_producto: prod ? prod.id : 0,
-                    cantidad_recibida: it.cantidad,
+                    id_producto: it.id_producto || 0,
+                    nombre: it.nombre || `Producto ID ${it.id_producto}`,
+                    cantidad_recibida: pendiente,
+                    max_pendiente: pendiente,
                     precio_entrada: it.precio_unitario
                 };
-            }).filter(it => it.id_producto > 0);
+            }).filter(it => it.id_producto > 0 && it.cantidad_recibida > 0);
+            
+            if (entryLines.length === 0) {
+                alert("La orden de compra seleccionada ya ha sido recibida en su totalidad.");
+                e.target.value = "";
+                document.getElementById('entry-po-ref').dispatchEvent(new Event('change'));
+                return;
+            }
             
             renderEntryLines();
             if (lineSection) lineSection.style.display = 'none';

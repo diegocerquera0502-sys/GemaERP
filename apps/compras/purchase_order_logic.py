@@ -184,7 +184,7 @@ class PurchaseOrderLogic:
         conn.row_factory = None # Volvemos a tuplas para los items
         cursor = conn.cursor()
         query_i = """
-        SELECT d.cantidad, p.sku, p.nombre, d.precio_unitario, d.total_linea, d.porcentaje_iva, d.valor_iva, d.porcentaje_inc, d.valor_inc 
+        SELECT d.cantidad, p.sku, p.nombre, d.precio_unitario, d.total_linea, d.porcentaje_iva, d.valor_iva, d.porcentaje_inc, d.valor_inc, d.cantidad_recibida, d.id_producto
         FROM ordenes_compra_detalle d
         LEFT JOIN productos p ON d.id_producto = p.id
         WHERE d.id_orden = ?
