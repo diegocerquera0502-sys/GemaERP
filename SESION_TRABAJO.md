@@ -79,3 +79,24 @@ cd C:\Users\LENOVO\Desktop\APIShoes
 git status                    # Ver cambios pendientes
 python main.py                # Levantar servidor
 ```
+
+## Sesion 3 — 26 Junio 2026
+
+### Mejoras Funcionales y Arquitectónicas
+- **Creación de Matriz de Zapatos**: Se modificó la creación de productos para manejar una referencia padre y generar combinaciones de Talla/Color bajo un mismo SKU base con extensión (Ej. `JFS-000010-38-NEGRO`).
+- **Separación Maestro vs Inventario**:
+  - Se dividió el módulo en `Maestro de Zapatos` (catálogo y edición base) y `Stock y Existencias` (logística operativa y visualización de matrices).
+  - El maestro de zapatos permite editar un SKU base y propaga cambios a todas las variantes.
+- **Filtro de Órdenes de Compra**: Las listas desplegables de Tallas y Colores en la creación de O.C. ahora actúan como un filtro reactivo a los atributos creados en el SKU maestro.
+- **Corrección de IVA en Órdenes de Compra**: Se heredó correctamente el `% de IVA` y Costo Promedio del maestro de ítems hacia la orden de compra.
+- **Corrección Tipográfica**: Actualización en base de datos de 'REEBOOK' a 'REEBOK'.
+
+### Archivos Modificados
+- `frontend/app.js`: Lógicas separadas de renderMaestroTable y renderMatrixInventoryTable. 
+- `frontend/index.html`: Nuevas pestañas de navegación para Maestro e Inventario.
+- `main.py`: Nuevos endpoints (ej. `/productos/referencia/{referencia}`, sub-variantes, etc).
+- `apps/inventarios/inventory_logic.py`: Actualización de lógicas para matrices y actualización masiva por referencia.
+
+### Estado al Cerrar
+- UI más limpia, con separación clara de catálogo de productos (creación/edición) vs módulo de inventario (existencias físicas).
+- Sistema de variantes operativo.

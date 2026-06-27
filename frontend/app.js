@@ -344,6 +344,8 @@ function setupNavigation() {
             if (targetTab === 'inventario') {
                 loadProducts();
                 loadInventoryMatrix();
+            } else if (targetTab === 'maestro') {
+                loadProducts().then(() => renderMaestroTable());
             } else if (targetTab === 'proveedores') {
                 loadSuppliers();
             } else if (targetTab === 'clientes') {
@@ -585,9 +587,6 @@ function renderMatrixInventoryTable() {
                 <button class="action-btn-primary" onclick="openMatrixModal('${p.referencia}')" title="Ver Matriz" style="margin: 0; padding: 4px 8px; font-size: 12px; background: var(--primary);">
                     <i class="fa-solid fa-grid-2"></i> Matriz
                 </button>
-                <button class="action-btn-primary" onclick="openEditShoeModal('${p.referencia}')" title="Editar Maestro" style="margin: 0; padding: 4px 8px; font-size: 12px; background: #e67e22;">
-                    <i class="fa-solid fa-pen"></i>
-                </button>
             </td>
         `;
         tbody.appendChild(tr);
@@ -637,10 +636,81 @@ document.getElementById('btn-close-matrix-modal')?.addEventListener('click', () 
 
 
 // EVENT LISTENERS PARA FILTROS
+
+document.getElementById('filter-maestro-text')?.addEventListener('input', renderMaestroTable);
+document.getElementById('filter-maestro-marca')?.addEventListener('change', renderMaestroTable);
+document.getElementById('filter-maestro-linea')?.addEventListener('change', renderMaestroTable);
 document.getElementById('filter-inv-text')?.addEventListener('input', renderInventoryTable);
     document.getElementById('filter-inv-marca')?.addEventListener('change', renderInventoryTable);
 document.getElementById('filter-inv-linea')?.addEventListener('change', renderInventoryTable);
 document.getElementById('filter-inv-stock')?.addEventListener('change', renderInventoryTable);
+
+
+function renderMaestroTable() {
+    const tbody = document.getElementById('maestro-table-body');
+    if(!tbody) return;
+    tbody.innerHTML = '';
+
+    const textFilter = (document.getElementById('filter-maestro-text')?.value || '').toLowerCase();
+    const marcaFilter = (document.getElementById('filter-maestro-marca')?.value || '').toUpperCase();
+    const lineaFilter = (document.getElementById('filter-maestro-linea')?.value || '').toUpperCase();
+
+    const groupedProducts = {};
+    products.forEach(p => {
+        const sku = p.sku || p.referencia || 'SIN-REF';
+        if (!groupedProducts[sku]) {
+            groupedProducts[sku] = {
+                sku: sku,
+                referencia: p.referencia,
+                nombre: p.nombre,
+                linea: p.linea || 'ZAPATOS',
+                marca: p.sub_linea || '',
+                precio_venta: p.precio_venta,
+                stock_total: 0,
+                activos: 0,
+                variantes: []
+            };
+        }
+        groupedProducts[sku].stock_total += p.stock_actual;
+        if(p.activo) groupedProducts[sku].activos++;
+        groupedProducts[sku].variantes.push(p);
+    });
+
+    const groupedArray = Object.values(groupedProducts);
+
+    const filteredArray = groupedArray.filter(g => {
+        if (marcaFilter && g.marca.toUpperCase() !== marcaFilter) return false;
+        if (textFilter && !g.referencia.toLowerCase().includes(textFilter) && !g.nombre.toLowerCase().includes(textFilter) && !g.sku.toLowerCase().includes(textFilter)) return false;
+        if (lineaFilter && g.linea.toUpperCase() !== lineaFilter) return false;
+        return true;
+    });
+
+    filteredArray.forEach(g => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${g.sku}</strong></td>
+            <td>${g.referencia}</td>
+            <td>${g.nombre}</td>
+            <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
+            <td><span class="badge badge-active">${g.stock_total} pares</span></td>
+            <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
+            <td class="admin-only-col" style="display:flex; justify-content: center; gap: 8px;">
+                <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula" style="padding: 6px; font-size: 12px; background: var(--primary);">
+                    <i class="fa-solid fa-table-cells"></i> Matriz
+                </button>
+                <button class="action-btn-primary" onclick="openEditShoeModal('${g.referencia}')" title="Editar Información Base" style="padding: 6px; font-size: 12px; margin-left: 4px;">
+                    <i class="fa-solid fa-pen"></i> Editar
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+    
+    if (filteredArray.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
+    }
+    applyTableRBAC();
+}
 
 function renderInventoryTable() {
     const tbody = document.getElementById('inventory-table-body');
@@ -696,6 +766,7 @@ function renderInventoryTable() {
             return false;
         }
         // Filtro de Stock
+        if (stockFilter === '' && g.stock_total <= 0) return false; // Por defecto solo mostrar items con existencia
         if (stockFilter === 'con_stock' && g.stock_total <= 0) return false;
         if (stockFilter === 'bajo_stock' && (g.stock_total <= 0 || g.stock_total > 3)) return false;
         if (stockFilter === 'sin_stock' && g.stock_total > 0) return false;
@@ -739,7 +810,7 @@ function renderInventoryTable() {
 // LOGICA DEL MODAL DE MATRIZ
 function verMatriz(referencia) {
     // Buscar todas las variantes que coinciden con esta referencia
-    const variantes = products.filter(p => (p.referencia || p.sku) === referencia);
+    const variantes = products.filter(p => (p.sku || p.referencia) === referencia);
     if(variantes.length === 0) return alert("No se encontraron variantes para " + referencia);
     
     // Encontrar colores únicos y tallas únicas
@@ -1125,41 +1196,84 @@ function setupEventListeners() {
     document.getElementById('form-add-shoe').addEventListener('submit', async (e) => {
         e.preventDefault();
         
-        let skuVal = '[AUTO-GENERADO]';
+        const colorCheckboxes = document.querySelectorAll('input[name="shoe-color"]:checked');
+        const sizeCheckboxes = document.querySelectorAll('input[name="shoe-size"]:checked');
+        
+        const colors = Array.from(colorCheckboxes).map(cb => cb.value);
+        const sizes = Array.from(sizeCheckboxes).map(cb => cb.value);
 
-        const newProduct = {
-            sku: skuVal,
-            referencia: document.getElementById('shoe-ref').value,
-            nombre: document.getElementById('shoe-name').value.toUpperCase(),
-            color: document.getElementById('shoe-color').value.toUpperCase(),
-            talla: document.getElementById('shoe-size').value,
-            linea: document.getElementById('shoe-gender').value,
-            sub_linea: document.getElementById('shoe-brand').value,
-            precio_venta: parseFloat(document.getElementById('shoe-price').value),
-            costo_promedio: parseFloat(document.getElementById('shoe-cost').value) || 0.0,
-            porcentaje_iva: parseFloat(document.getElementById('shoe-iva').value),
-            punto_reorden: parseInt(document.getElementById('shoe-reorder').value) || 5,
-            imagen: photoUrlInput.value
-        };
+        if (colors.length === 0 || sizes.length === 0) {
+            alert('Por favor selecciona al menos un color y una talla.');
+            return;
+        }
+
+        const btnSubmit = e.target.querySelector('button[type="submit"]');
+        const originalText = btnSubmit.innerText;
+        btnSubmit.innerText = 'Creando variantes...';
+        btnSubmit.disabled = true;
 
         try {
-            const response = await apiFetch('/productos', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newProduct)
-            });
-
-            if (response.ok) {
-                alert('¡Zapato registrado con éxito en la base de datos!');
-                closeShoeModal();
-                loadProducts(true);
-                loadInventoryMatrix();
-            } else {
-                const data = await response.json();
-                alert(`Error: ${data.detail}`);
+            let baseSku = '[AUTO-GENERADO]';
+            if (skuInput && skuInput.value === '[AUTO-GENERADO]') {
+                try {
+                    const skuRes = await apiFetch('/productos/next-sku');
+                    if (skuRes.ok) {
+                        const skuData = await skuRes.json();
+                        baseSku = skuData.sku;
+                    }
+                } catch(e) { console.error('Error fetching next-sku', e); }
+            } else if (skuInput && skuInput.value) {
+                baseSku = skuInput.value.trim();
             }
+
+            const baseProduct = {
+                sku: baseSku,
+                referencia: document.getElementById('shoe-ref').value,
+                nombre: document.getElementById('shoe-name').value.toUpperCase(),
+                linea: document.getElementById('shoe-gender').value,
+                sub_linea: document.getElementById('shoe-brand').value,
+                precio_venta: parseFloat(document.getElementById('shoe-price').value),
+                costo_promedio: parseFloat(document.getElementById('shoe-cost').value) || 0.0,
+                porcentaje_iva: parseFloat(document.getElementById('shoe-iva').value),
+                punto_reorden: parseInt(document.getElementById('shoe-reorder').value) || 5,
+                imagen: photoUrlInput.value
+            };
+
+            const results = [];
+            let errorCount = 0;
+            let successCount = 0;
+            
+            for (const color of colors) {
+                for (const talla of sizes) {
+                    const newProduct = { ...baseProduct, color: color.toUpperCase(), talla: talla };
+                    const response = await apiFetch('/productos', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newProduct)
+                    });
+                    
+                    if (response.ok) {
+                        successCount++;
+                    } else {
+                        errorCount++;
+                    }
+                }
+            }
+
+            if (errorCount > 0) {
+                alert(`Completado con ${errorCount} errores. Revisa la matriz.`);
+            } else {
+                alert(`¡${successCount} variantes registradas con éxito!`);
+            }
+            
+            closeShoeModal();
+            loadProducts(true);
+            loadInventoryMatrix();
         } catch (err) {
-            alert('Error de conexión.');
+            alert('Error de conexión al crear variantes.');
+        } finally {
+            btnSubmit.innerText = originalText;
+            btnSubmit.disabled = false;
         }
     });
 
@@ -2195,15 +2309,67 @@ async function populatePOSuppliers() {
 }
 
 function populatePOProducts() {
-    const select = document.getElementById('po-item-prod');
-    if (!select) return;
-    select.innerHTML = '';
-    products.forEach(p => {
+    setupCascadingDropdowns('po-item-');
+}
+
+function setupCascadingDropdowns(prefix) {
+    const refSelect = document.getElementById(`${prefix}ref`);
+    const colorSelect = document.getElementById(`${prefix}color`);
+    const tallaSelect = document.getElementById(`${prefix}size`);
+    
+    if (!refSelect || !colorSelect || !tallaSelect) return;
+    
+    // Rellenar referencias únicas
+    const uniqueRefs = [...new Set(products.map(p => p.referencia))].filter(Boolean);
+    refSelect.innerHTML = '<option value="">Sel. Ref</option>';
+    uniqueRefs.forEach(ref => {
         const option = document.createElement('option');
-        option.value = p.id;
-        option.innerText = `[${p.sku}] ${p.nombre} (Talla: ${p.talla})`;
-        select.appendChild(option);
+        option.value = ref;
+        option.innerText = ref;
+        refSelect.appendChild(option);
     });
+
+    colorSelect.innerHTML = '<option value="">Sel. Color</option>';
+    tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+
+    refSelect.onchange = () => {
+        const selectedRef = refSelect.value;
+        colorSelect.innerHTML = '<option value="">Sel. Color</option>';
+        tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+        if (!selectedRef) return;
+        
+        const matchingProds = products.filter(p => p.referencia === selectedRef);
+        const uniqueColors = [...new Set(matchingProds.map(p => p.color))].filter(Boolean);
+        uniqueColors.forEach(color => {
+            const option = document.createElement('option');
+            option.value = color;
+            option.innerText = color;
+            colorSelect.appendChild(option);
+        });
+        if(uniqueColors.length === 1) {
+            colorSelect.value = uniqueColors[0];
+            colorSelect.dispatchEvent(new Event('change'));
+        }
+    };
+
+    colorSelect.onchange = () => {
+        const selectedRef = refSelect.value;
+        const selectedColor = colorSelect.value;
+        tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+        if (!selectedRef || !selectedColor) return;
+        
+        const matchingProds = products.filter(p => p.referencia === selectedRef && p.color === selectedColor);
+        const uniqueTallas = [...new Set(matchingProds.map(p => p.talla))].filter(Boolean);
+        uniqueTallas.forEach(talla => {
+            const option = document.createElement('option');
+            option.value = talla;
+            option.innerText = talla;
+            tallaSelect.appendChild(option);
+        });
+        if(uniqueTallas.length === 1) {
+            tallaSelect.value = uniqueTallas[0];
+        }
+    };
 }
 
 function renderPOLines() {
@@ -2237,11 +2403,14 @@ window.removePOLine = (index) => {
 };
 
 document.getElementById('btn-po-add-line').addEventListener('click', () => {
-    const select = document.getElementById('po-item-prod');
+    const ref = document.getElementById('po-item-ref').value;
+    const color = document.getElementById('po-item-color').value;
+    const talla = document.getElementById('po-item-size').value;
     const qtyInput = document.getElementById('po-item-qty');
     const costInput = document.getElementById('po-item-cost');
     
-    const id_producto = parseInt(select.value);
+    const selectedProd = products.find(p => p.referencia === ref && p.color === color && p.talla == talla);
+    const id_producto = selectedProd ? selectedProd.id : 0;
     const cantidad = parseFloat(qtyInput.value) || 0;
     const precio_unitario = parseFloat(costInput.value) || 0;
     
@@ -2258,7 +2427,8 @@ document.getElementById('btn-po-add-line').addEventListener('click', () => {
     if (existIdx > -1) {
         poLines[existIdx].cantidad += cantidad;
     } else {
-        poLines.push({ id_producto, cantidad, precio_unitario });
+        const iva_prod = selectedProd.porcentaje_iva || 0;
+        poLines.push({ id_producto, cantidad, precio_unitario, porcentaje_iva: iva_prod });
     }
     
     renderPOLines();

@@ -32,9 +32,13 @@
                     <i class="fa-solid fa-cash-register"></i>
                     <span>Punto de Venta POS</span>
                 </a>
+                <a href="#" class="nav-item" data-tab="maestro">
+                    <i class="fa-solid fa-book"></i>
+                    <span>Maestro de Zapatos</span>
+                </a>
                 <a href="#" class="nav-item" data-tab="inventario">
                     <i class="fa-solid fa-boxes-stacked"></i>
-                    <span>Inventario de Zapatos</span>
+                    <span>Stock y Existencias</span>
                 </a>
                 <a href="#" class="nav-item" data-tab="clientes">
                     <i class="fa-solid fa-users"></i>
@@ -212,15 +216,84 @@
                     </div>
                 </section>
 
+                <!-- PESTAÑA: MAESTRO DE ZAPATOS -->
+                <section id="tab-maestro" class="tab-pane">
+                    
+                    <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <h2>Maestro de Zapatos</h2>
+                            <button class="action-btn-primary" id="btn-add-shoe">
+                                <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
+                            </button>
+                        </div>
+                        
+                        <!-- FILTROS DINAMICOS -->
+                        <div class="filters-container" style="display: flex; gap: 12px; flex-wrap: wrap; background: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <div style="flex: 1; min-width: 200px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Buscar Ref / Nombre</label>
+                                <input type="text" id="filter-maestro-text" class="modern-input" placeholder="Ej. NIKE123..." style="margin-top: 4px; width: 100%;">
+                            </div>
+                            
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Marca</label>
+                                <select id="filter-maestro-marca" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todas las Marcas</option>
+                                    <option value="ADIDAS">ADIDAS</option>
+                                    <option value="NIKE">NIKE</option>
+                                    <option value="PUMA">PUMA</option>
+                                    <option value="LACOSTE">LACOSTE</option>
+                                    <option value="HUGOBOSS">HUGOBOSS</option>
+                                    <option value="NEWBALANCE">NEWBALANCE</option>
+                                    <option value="REEBOK">REEBOK</option>
+                                    <option value="LOUISVUITTON">LOUISVUITTON</option>
+                                    <option value="GUCCI">GUCCI</option>
+                                    <option value="ARMANI">ARMANI</option>
+                                    <option value="GENERAL">OTRA / GENERAL</option>
+                                </select>
+                            </div>
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea / Categoría</label>
+                                <select id="filter-maestro-linea" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todas las líneas</option>
+                                    <option value="HOMBRE">Hombre</option>
+                                    <option value="MUJER">Mujer</option>
+                                    <option value="NIÑA">Niña</option>
+                                    <option value="NIÑO">Niño</option>
+                                </select>
+                            </div>
+                            
+                        </div>
+                    </div>
+
+
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>SKU / Cod.</th>
+                                    <th>Ref</th>
+                                    <th>Nombre</th>
+                                    <th>Línea</th>
+                                    <th>Stock Total</th>
+                                    <th>Precio Base</th>
+                                    <th class="admin-only-col" style="width: 120px; text-align: center;">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="maestro-table-body">
+                                <!-- Productos cargados dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                
                 <!-- PESTAÑA: INVENTARIO DE ZAPATOS -->
                 <section id="tab-inventario" class="tab-pane">
                     
                     <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px;">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <h2>Maestro de Zapatos y Stock</h2>
-                            <button class="action-btn-primary" id="btn-add-shoe">
-                                <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
-                            </button>
+                            <h2>Stock y Existencias</h2>
+                            
                         </div>
                         
                         <!-- FILTROS DINAMICOS -->
@@ -235,9 +308,16 @@
                                 <select id="filter-inv-marca" class="modern-input" style="margin-top: 4px; width: 100%;">
                                     <option value="">Todas las Marcas</option>
                                     <option value="ADIDAS">ADIDAS</option>
-                                    <option value="LACOSTE">LACOSTE</option>
                                     <option value="NIKE">NIKE</option>
                                     <option value="PUMA">PUMA</option>
+                                    <option value="LACOSTE">LACOSTE</option>
+                                    <option value="HUGOBOSS">HUGOBOSS</option>
+                                    <option value="NEWBALANCE">NEWBALANCE</option>
+                                    <option value="REEBOK">REEBOK</option>
+                                    <option value="LOUISVUITTON">LOUISVUITTON</option>
+                                    <option value="GUCCI">GUCCI</option>
+                                    <option value="ARMANI">ARMANI</option>
+                                    <option value="GENERAL">OTRA / GENERAL</option>
                                 </select>
                             </div>
                             <div style="flex: 1; min-width: 150px;">
@@ -628,60 +708,58 @@
                         <label for="shoe-name">Nombre / Descripción Comercial:</label>
                         <input type="text" id="shoe-name" required placeholder="Ej: TENIS RUNNING NIKE AIR MAX">
                     </div>
-                    <div class="form-group">
-                        <label for="shoe-color">Color:</label>
-                        <select id="shoe-color" class="modern-input" required>
-                            <option value="">Selecciona un Color</option>
-                            <option value="BLANCO">BLANCO</option>
-                            <option value="NEGRO">NEGRO</option>
-                            <option value="AZUL">AZUL</option>
-                            <option value="ROJO">ROJO</option>
-                            <option value="GRIS">GRIS</option>
-                            <option value="CAFE">CAFÉ</option>
-                            <option value="BEIGE">BEIGE</option>
-                            <option value="AMARILLO">AMARILLO</option>
-                            <option value="VERDE">VERDE</option>
-                            <option value="ROSA">ROSA</option>
-                            <option value="MORADO">MORADO</option>
-                            <option value="NARANJA">NARANJA</option>
-                            <option value="MULTICOLOR">MULTICOLOR</option>
-                            <option value="SURTIDO">SURTIDO / VARIOS</option>
-                        </select>
+                    <div class="form-group col-span-2">
+                        <label>Colores Disponibles:</label>
+                        <div id="shoe-colors-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: 120px; overflow-y: auto; padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px;">
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="BLANCO"> BLANCO</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="NEGRO"> NEGRO</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="AZUL"> AZUL</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="ROJO"> ROJO</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="GRIS"> GRIS</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="CAFE"> CAFÉ</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="BEIGE"> BEIGE</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="AMARILLO"> AMARILLO</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="VERDE"> VERDE</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="ROSA"> ROSA</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="MORADO"> MORADO</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="NARANJA"> NARANJA</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="MULTICOLOR"> MULTICOLOR</label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="SURTIDO"> SURTIDO</label>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label for="shoe-size">Talla / Medida:</label>
-                        <select id="shoe-size" class="modern-input" required>
-                            <option value="">Selecciona una Talla</option>
-                            <option value="18">18</option>
-                            <option value="19">19</option>
-                            <option value="20">20</option>
-                            <option value="21">21</option>
-                            <option value="22">22</option>
-                            <option value="23">23</option>
-                            <option value="24">24</option>
-                            <option value="25">25</option>
-                            <option value="26">26</option>
-                            <option value="27">27</option>
-                            <option value="28">28</option>
-                            <option value="29">29</option>
-                            <option value="30">30</option>
-                            <option value="31">31</option>
-                            <option value="32">32</option>
-                            <option value="33">33</option>
-                            <option value="34">34</option>
-                            <option value="35">35</option>
-                            <option value="36">36</option>
-                            <option value="37">37</option>
-                            <option value="38">38</option>
-                            <option value="39">39</option>
-                            <option value="40">40</option>
-                            <option value="41">41</option>
-                            <option value="42">42</option>
-                            <option value="43">43</option>
-                            <option value="44">44</option>
-                            <option value="45">45</option>
-                            <option value="UNICA">ÚNICA</option>
-                        </select>
+                    <div class="form-group col-span-2">
+                        <label>Tallas Disponibles:</label>
+                        <div id="shoe-sizes-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; max-height: 120px; overflow-y: auto; padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px;">
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="18"> 18</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="19"> 19</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="20"> 20</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="21"> 21</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="22"> 22</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="23"> 23</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="24"> 24</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="25"> 25</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="26"> 26</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="27"> 27</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="28"> 28</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="29"> 29</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="30"> 30</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="31"> 31</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="32"> 32</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="33"> 33</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="34"> 34</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="35"> 35</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="36"> 36</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="37"> 37</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="38"> 38</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="39"> 39</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="40"> 40</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="41"> 41</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="42"> 42</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="43"> 43</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="44"> 44</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="45"> 45</label>
+                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="UNICA"> ÚNICA</label>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="shoe-gender">Género / Línea:</label>
@@ -701,7 +779,7 @@
                             <option value="LACOSTE">LACOSTE</option>
                             <option value="HUGOBOSS">HUGOBOSS</option>
                             <option value="NEWBALANCE">NEWBALANCE</option>
-                            <option value="REEBOOK">REEBOOK</option>
+                            <option value="REEBOK">REEBOK</option>
                             <option value="LOUISVUITTON">LOUISVUITTON</option>
                             <option value="GUCCI">GUCCI</option>
                             <option value="ARMANI">ARMANI</option>
@@ -1214,11 +1292,21 @@
                     
                     <div class="form-group col-span-2" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px;">
                         <h4 style="margin-bottom: 10px; font-family: 'Outfit';">Agregar Ítem a Orden</h4>
-                        <div style="display: grid; grid-template-columns: 1fr 100px 120px auto; gap: 10px; align-items: end;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px;">
                             <div>
-                                <label for="po-item-prod">Zapato / Modelo:</label>
-                                <select id="po-item-prod" style="width: 100%; margin: 0;"></select>
+                                <label for="po-item-ref">Referencia:</label>
+                                <select id="po-item-ref" style="width: 100%; margin: 0; padding: 6px;"></select>
                             </div>
+                            <div>
+                                <label for="po-item-color">Color:</label>
+                                <select id="po-item-color" style="width: 100%; margin: 0; padding: 6px;"></select>
+                            </div>
+                            <div>
+                                <label for="po-item-size">Talla:</label>
+                                <select id="po-item-size" style="width: 100%; margin: 0; padding: 6px;"></select>
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 10px; align-items: end;">
                             <div>
                                 <label for="po-item-qty">Cantidad:</label>
                                 <input type="number" id="po-item-qty" value="10" min="1" style="width: 100%; margin: 0;">

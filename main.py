@@ -415,6 +415,15 @@ def obtener_matriz_productos():
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/productos/next-sku", tags=["Inventario"])
+def obtener_siguiente_sku():
+    """Genera y devuelve el siguiente SKU disponible."""
+    try:
+        next_id = inv_logic.obtener_siguiente_id()
+        return {"sku": f"JFS-{next_id:06d}"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/productos", tags=["Inventario"])
 def crear_producto(item: ItemCreate):
     """Crea un nuevo zapato y le inicializa stock en Bodega Principal si tiene costo > 0."""
@@ -1310,3 +1319,5 @@ app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=False)
+
+# Trigger reload
