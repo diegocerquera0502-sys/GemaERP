@@ -1161,7 +1161,9 @@ def obtener_detalle_orden(id: int, current_user: dict = Depends(require_admin)):
                 "porcentaje_iva": it[5],
                 "valor_iva": it[6],
                 "cantidad_recibida": it[9] if len(it) > 9 else 0,
-                "id_producto": it[10] if len(it) > 10 else 0
+                "id_producto": it[10] if len(it) > 10 else 0,
+                "color": it[11] if len(it) > 11 else "N/A",
+                "talla": it[12] if len(it) > 12 else "N/A"
             })
         return {"header": header, "items": formatted_items}
     except Exception as e:
@@ -1197,6 +1199,17 @@ def aprobar_orden_compra(id: int, current_user: dict = Depends(require_admin)):
         if not ok:
             raise HTTPException(status_code=400, detail=msg)
         return {"success": True, "message": msg}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/compras/ordenes/{id}/completar", tags=["Compras"])
+def completar_orden_compra(id: int, current_user: dict = Depends(require_admin)):
+    """Da por finalizada/completada una orden de compra manualmente."""
+    try:
+        success = po_logic.completar_orden_compra(id, current_user['id'])
+        if not success:
+            raise HTTPException(status_code=400, detail="No se pudo completar la orden. Verifique el estado.")
+        return {"message": "Orden de compra completada exitosamente."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

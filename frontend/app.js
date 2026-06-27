@@ -2047,6 +2047,10 @@ function renderOrdersTable(orders) {
             actions += `
                 <button class="action-btn-primary" onclick="recibirOC(${po.id})" style="padding: 2px 6px; font-size: 11px; background: var(--secondary-gradient); margin: 0;">Recibir</button>
             `;
+        } else if (po.estado === 'PARCIAL') {
+            actions += `
+                <button class="action-btn-primary" onclick="completarOC(${po.id})" style="padding: 2px 6px; font-size: 11px; background: #6366f1; margin: 0;" title="Finalizar Orden (Incompleta)">Finalizar</button>
+            `;
         }
         
         tr.innerHTML = `
@@ -2085,8 +2089,16 @@ window.viewPurchaseOrder = async (id) => {
                 const tr = document.createElement('tr');
                 const nombreProd = it.nombre || 'Producto Eliminado/Desconocido';
                 const skuProd = it.sku || 'N/A';
-                tr.innerHTML = `
-                    <td>${nombreProd}</td>
+
+            const colorProd = it.color || 'N/A';
+            const tallaProd = it.talla || 'N/A';
+            tr.innerHTML = `
+                <td>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <span>${nombreProd}</span>
+                        <small style="color:var(--text-muted); font-size:11px;">Color: <strong style="color:var(--text-main)">${colorProd}</strong> | Talla: <strong style="color:var(--text-main)">${tallaProd}</strong></small>
+                    </div>
+                </td>
                     <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
                     <td style="text-align: right; font-weight: 600;">${it.cantidad}</td>
                     <td style="text-align: right;">$ ${it.precio_unitario.toLocaleString()}</td>
@@ -2172,8 +2184,16 @@ window.viewStockEntry = async (id) => {
                 const tr = document.createElement('tr');
                 const nombreProd = it.nombre || 'Producto Eliminado/Desconocido';
                 const skuProd = it.sku || 'N/A';
-                tr.innerHTML = `
-                    <td>${nombreProd}</td>
+
+            const colorProd = it.color || 'N/A';
+            const tallaProd = it.talla || 'N/A';
+            tr.innerHTML = `
+                <td>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <span>${nombreProd}</span>
+                        <small style="color:var(--text-muted); font-size:11px;">Color: <strong style="color:var(--text-main)">${colorProd}</strong> | Talla: <strong style="color:var(--text-main)">${tallaProd}</strong></small>
+                    </div>
+                </td>
                     <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
                     <td style="text-align: right; font-weight: 600;">${it.cantidad_recibida}</td>
                     <td style="text-align: right;">$ ${it.precio_entrada.toLocaleString()}</td>
@@ -2210,6 +2230,24 @@ window.aprobarOC = async (id) => {
         } catch (e) {
             alert('Error de conexión.');
         }
+    }
+};
+
+
+window.completarOC = async (id) => {
+    if (!confirm('¿Estás seguro de finalizar esta orden? Las cantidades faltantes no se recibirán y la orden se dará por completada.')) return;
+    try {
+        const response = await apiFetch(`/compras/ordenes/${id}/completar`, { method: 'POST' });
+        if (response.ok) {
+            alert('Orden completada.');
+            loadPurchaseOrders();
+            loadInventoryMatrix();
+        } else {
+            const err = await response.json();
+            alert('Error: ' + err.detail);
+        }
+    } catch (e) {
+        console.error("Error al completar OC:", e);
     }
 };
 

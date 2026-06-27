@@ -150,6 +150,12 @@ class PurchaseOrderLogic:
         params_aud = ('ordenes_compra', id_orden, 'APROBACION', id_usuario, 'Estado cambiado a APROBADA')
         return self.db.execute_transaction([(query, (id_usuario, id_orden)), (query_aud, params_aud)])
 
+    def completar_orden_compra(self, id_orden, id_usuario=1):
+        query = "UPDATE ordenes_compra SET estado = 'COMPLETADA' WHERE id = ? AND estado IN ('PARCIAL', 'APROBADA')"
+        query_aud = "INSERT INTO auditoria (tabla_afectada, id_registro, accion, id_usuario, datos_nuevos) VALUES (?, ?, ?, ?, ?)"
+        params_aud = ('ordenes_compra', id_orden, 'COMPLETADA', id_usuario, 'Orden finalizada manualmente (recepción incompleta/parcial)')
+        return self.db.execute_transaction([(query, (id_orden,)), (query_aud, params_aud)])
+
     def revertir_a_elaboracion(self, id_orden, id_usuario=1):
         query = "UPDATE ordenes_compra SET estado = 'ELABORACION' WHERE id = ?"
         query_aud = "INSERT INTO auditoria (tabla_afectada, id_registro, accion, id_usuario, datos_nuevos) VALUES (?, ?, ?, ?, ?)"
@@ -184,10 +190,10 @@ class PurchaseOrderLogic:
         conn.row_factory = None # Volvemos a tuplas para los items
         cursor = conn.cursor()
         query_i = """
-        SELECT d.cantidad, p.sku, p.nombre, d.precio_unitario, d.total_linea, d.porcentaje_iva, d.valor_iva, d.porcentaje_inc, d.valor_inc, d.cantidad_recibida, d.id_producto
-        FROM ordenes_compra_detalle d
-        LEFT JOIN productos p ON d.id_producto = p.id
-        WHERE d.id_orden = ?
+            SELECT d.cantidad, p.sku, p.nombre, d.precio_unitario, d.total_linea, d.porcentaje_iva, d.valor_iva, d.porcentaje_inc, d.valor_inc, d.cantidad_recibida, d.id_producto, p.ext_1, p.ext_2
+            FROM ordenes_compra_detalle d
+            LEFT JOIN productos p ON d.id_producto = p.id
+            WHERE d.id_orden = ?
         """
         cursor.execute(query_i, (id_orden,))
         items = cursor.fetchall()
