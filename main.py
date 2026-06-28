@@ -246,6 +246,18 @@ class SupplierCreate(BaseModel):
     ciudad: Optional[str] = "BOGOTA"
     lead_time_dias: Optional[int] = 0
 
+class ConteoInventarioCreate(BaseModel):
+    id_bodega: int = 1
+    observaciones: Optional[str] = None
+    id_usuario: int
+
+class ConteoDetalleUpdate(BaseModel):
+    id_producto: int
+    stock_fisico: float
+
+class ConteoUpdateRequest(BaseModel):
+    detalles: List[ConteoDetalleUpdate]
+
 # =====================================================================
 # ENDPOINTS
 # =====================================================================
@@ -1417,6 +1429,120 @@ def obtener_informe_entradas_detallado(current_user: dict = Depends(require_admi
         ORDER BY e.id DESC, prod.nombre ASC
         """
         return db.fetch_all(q)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# =====================================================================
+# INVENTARIOS CÍCLICOS / CONTEOS FÍSICOS
+# =====================================================================
+@app.get("/inventario/conteos")
+def get_conteos(current_user: dict = Depends(get_current_user_from_token)):
+    q = """
+        SELECT c.*, u.username, b.nombre as bodega_nombre
+        FROM inventario_conteos c
+        JOIN usuarios u ON c.id_usuario = u.id
+        JOIN bodegas b ON c.id_bodega = b.id
+        ORDER BY c.id DESC
+    """
+    return db.fetch_all(q)
+
+@app.post("/inventario/conteos")
+def create_conteo(conteo: ConteoInventarioCreate, current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        q_conteo = """
+            INSERT INTO inventario_conteos (id_bodega, observaciones, id_usuario, estado)
+            VALUES (?, ?, ?, 'BORRADOR')
+        """
+        params = (conteo.id_bodega, conteo.observaciones, conteo.id_usuario)
+        conteo_id = db.execute_write(q_conteo, params)
+        
+        q_prod = "SELECT id, stock_actual FROM productos WHERE activo = 1"
+        productos = db.fetch_all(q_prod)
+        
+        for p in productos:
+            q_det = """
+                INSERT INTO inventario_conteos_detalle (id_conteo, id_producto, stock_teorico)
+                VALUES (?, ?, ?)
+            """
+            db.execute_write(q_det, (conteo_id, p['id'], p['stock_actual'] or 0))
+            
+        return {"message": "Conteo creado exitosamente", "id": conteo_id}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/inventario/conteos/{id}")
+def get_conteo_detalle(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    q_c = """
+        SELECT c.*, u.username, b.nombre as bodega_nombre
+        FROM inventario_conteos c
+        JOIN usuarios u ON c.id_usuario = u.id
+        JOIN bodegas b ON c.id_bodega = b.id
+        WHERE c.id = ?
+    """
+    conteo = db.fetch_one(q_c, (id,))
+    if not conteo:
+        raise HTTPException(status_code=404, detail="Conteo no encontrado")
+        
+    q_d = """
+        SELECT d.*, p.sku, p.referencia, p.nombre, p.linea, p.sub_linea as marca, p.color, p.talla, p.ext_1, p.ext_2
+        FROM inventario_conteos_detalle d
+        JOIN productos p ON d.id_producto = p.id
+        WHERE d.id_conteo = ?
+        ORDER BY p.referencia ASC, p.talla ASC
+    """
+    detalle = db.fetch_all(q_d, (id,))
+    return {"conteo": conteo, "detalles": detalle}
+
+@app.put("/inventario/conteos/{id}")
+def update_conteo_progreso(id: int, request: ConteoUpdateRequest, current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        for det in request.detalles:
+            q = """
+                UPDATE inventario_conteos_detalle 
+                SET stock_fisico = ?, diferencia = ? - stock_teorico
+                WHERE id_conteo = ? AND id_producto = ?
+            """
+            db.execute_write(q, (det.stock_fisico, det.stock_fisico, id, det.id_producto))
+        return {"message": "Progreso guardado"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/inventario/conteos/{id}/procesar")
+def procesar_conteo(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        conteo = db.fetch_one("SELECT estado, id_bodega, id_usuario FROM inventario_conteos WHERE id = ?", (id,))
+        if not conteo or conteo['estado'] == 'PROCESADO':
+            raise HTTPException(status_code=400, detail="El conteo ya fue procesado o no existe")
+            
+        detalles = db.fetch_all("SELECT d.*, p.costo_promedio FROM inventario_conteos_detalle d JOIN productos p ON d.id_producto=p.id WHERE d.id_conteo = ?", (id,))
+        
+        for det in detalles:
+            dif = det['diferencia']
+            if dif != 0:
+                tipo_mov = 'ENTRADA' if dif > 0 else 'SALIDA'
+                cantidad_abs = abs(dif)
+                motivo = 'SOBRANTE FISICO' if dif > 0 else 'FALTANTE FISICO'
+                
+                q_aj = """
+                    INSERT INTO inventario_ajustes (motivo, observaciones, tipo_movimiento, id_bodega, id_usuario)
+                    VALUES (?, ?, ?, ?, ?)
+                """
+                ajuste_id = db.execute_write(q_aj, (motivo, f"Ajuste automático por Conteo Cíclico #{id}", tipo_mov, conteo['id_bodega'], current_user['id']))
+                
+                q_detaj = """
+                    INSERT INTO inventario_ajustes_detalle (id_ajuste, id_producto, cantidad, costo_unitario, total_linea)
+                    VALUES (?, ?, ?, ?, ?)
+                """
+                costo = det['costo_promedio'] or 0
+                db.execute_write(q_detaj, (ajuste_id, det['id_producto'], cantidad_abs, costo, cantidad_abs * costo))
+                
+                if tipo_mov == 'ENTRADA':
+                    db.execute_write("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?", (cantidad_abs, det['id_producto']))
+                else:
+                    db.execute_write("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?", (cantidad_abs, det['id_producto']))
+                
+        db.execute_write("UPDATE inventario_conteos SET estado = 'PROCESADO', fecha_procesado = CURRENT_TIMESTAMP WHERE id = ?", (id,))
+        return {"message": "Conteo procesado y stock actualizado correctamente"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

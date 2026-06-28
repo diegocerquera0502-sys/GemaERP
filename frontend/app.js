@@ -1375,7 +1375,7 @@ function setupEventListeners() {
             const filterVal = btn.getAttribute('data-filter');
             if (filterVal === 'all') {
                 renderCatalog(products);
-            } else {
+            } else if (filterVal) {
                 const filtered = products.filter(p => (p.linea || '').toUpperCase() === filterVal.toUpperCase());
                 renderCatalog(filtered);
             }
@@ -4075,3 +4075,244 @@ function setupMobileWizard() {
 
     updateDropdownOptions();
 }
+
+
+// ============================================================================
+// MODULO: INVENTARIOS CÍCLICOS
+// ============================================================================
+let currentConteoId = null;
+
+// Toggles de Ajustes
+if (document.getElementById('btn-show-ajustes-hist')) {
+    document.getElementById('btn-show-ajustes-hist').addEventListener('click', () => {
+        document.getElementById('btn-show-ajustes-hist').classList.add('active');
+        document.getElementById('btn-show-ajustes-ciclicos').classList.remove('active');
+        document.getElementById('view-ajustes-hist').style.display = 'block';
+        document.getElementById('view-ajustes-ciclicos').style.display = 'none';
+    });
+
+    document.getElementById('btn-show-ajustes-ciclicos').addEventListener('click', () => {
+        document.getElementById('btn-show-ajustes-ciclicos').classList.add('active');
+        document.getElementById('btn-show-ajustes-hist').classList.remove('active');
+        document.getElementById('view-ajustes-ciclicos').style.display = 'block';
+        document.getElementById('view-ajustes-hist').style.display = 'none';
+        loadConteos();
+    });
+}
+
+async function loadConteos() {
+    try {
+        const response = await apiFetch('/inventario/conteos');
+        const data = await response.json();
+        const tbody = document.getElementById('conteos-table-body');
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        data.forEach(c => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>CONT-${c.id}</td>
+                <td>${new Date(c.fecha).toLocaleString()}</td>
+                <td>${c.bodega_nombre}</td>
+                <td>${c.username}</td>
+                <td><span class="status-badge ${c.estado === 'PROCESADO' ? 'success' : 'warning'}">${c.estado}</span></td>
+                <td>${c.fecha_procesado ? new Date(c.fecha_procesado).toLocaleString() : 'N/A'}</td>
+                <td>
+                    <button class="action-btn-primary" onclick="openConteoModal(${c.id})" style="padding: 5px 10px; font-size: 0.85em;">
+                        ${c.estado === 'PROCESADO' ? '<i class="fa-solid fa-eye"></i> Ver' : '<i class="fa-solid fa-edit"></i> Continuar'}
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error('Error loading conteos:', e);
+    }
+}
+
+document.body.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-add-conteo')) {
+        currentConteoId = null;
+        document.getElementById('conteo-observaciones').value = '';
+        document.getElementById('conteo-observaciones').disabled = false;
+        document.getElementById('btn-start-conteo').style.display = 'block';
+        document.getElementById('conteo-hoja-trabajo').style.display = 'none';
+        document.getElementById('conteo-footer-actions').style.display = 'none';
+        document.getElementById('conteo-status-badge').style.display = 'none';
+        document.getElementById('modal-conteo-ciclico-overlay').classList.add('active');
+    }
+    
+    if (e.target.closest('#btn-close-conteo-modal')) {
+        document.getElementById('modal-conteo-ciclico-overlay').classList.remove('active');
+        if (currentConteoId) loadConteos();
+    }
+});
+
+if (document.getElementById('btn-start-conteo')) {
+    document.getElementById('btn-start-conteo').addEventListener('click', async () => {
+        const obs = document.getElementById('conteo-observaciones').value;
+        try {
+            const response = await apiFetch('/inventario/conteos', {
+                method: 'POST',
+                body: JSON.stringify({
+                    id_bodega: 1,
+                    observaciones: obs,
+                    id_usuario: currentUser.id
+                })
+            });
+            if (response.ok) {
+                const res = await response.json();
+                alert('Conteo iniciado. Generando hoja de trabajo...');
+                openConteoModal(res.id);
+            } else {
+                alert('Error al crear conteo');
+            }
+        } catch (e) {
+            alert('Error de conexión');
+        }
+    });
+}
+
+window.openConteoModal = async (id) => {
+    currentConteoId = id;
+    try {
+        const response = await apiFetch(`/inventario/conteos/${id}`);
+        if (!response.ok) return;
+        const data = await response.json();
+        
+        document.getElementById('conteo-observaciones').value = data.conteo.observaciones || '';
+        document.getElementById('conteo-observaciones').disabled = true;
+        
+        const badge = document.getElementById('conteo-status-badge');
+        badge.textContent = data.conteo.estado;
+        badge.className = `status-badge ${data.conteo.estado === 'PROCESADO' ? 'success' : 'warning'}`;
+        badge.style.display = 'inline-block';
+        
+        document.getElementById('btn-start-conteo').style.display = 'none';
+        
+        const tbody = document.getElementById('conteo-detalle-body');
+        tbody.innerHTML = '';
+        
+        const isProcessed = data.conteo.estado === 'PROCESADO';
+        
+        data.detalles.forEach(d => {
+            const tr = document.createElement('tr');
+            
+            // Calc diff colors
+            let diffHtml = d.diferencia;
+            if (isProcessed) {
+                if (d.diferencia > 0) diffHtml = `<span style="color:var(--success-color)">+${d.diferencia} (Sobrante)</span>`;
+                else if (d.diferencia < 0) diffHtml = `<span style="color:var(--danger-color)">${d.diferencia} (Faltante)</span>`;
+                else diffHtml = `<span style="color:var(--text-muted)">0</span>`;
+            }
+            
+            tr.innerHTML = `
+                <td>${d.referencia}</td>
+                <td>${d.nombre}</td>
+                <td>${d.marca || '-'}</td>
+                <td>${d.color || '-'}</td>
+                <td>${d.talla || '-'}</td>
+                <td>${d.stock_teorico}</td>
+                <td>
+                    <input type="number" class="modern-input conteo-input" style="width:80px; padding:4px;" 
+                           data-id="${d.id_producto}" value="${d.stock_fisico}" ${isProcessed ? 'disabled' : ''}>
+                </td>
+                <td id="diff-${d.id_producto}">${isProcessed ? diffHtml : '-'}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+        
+        // Add live difference calculation if not processed
+        if (!isProcessed) {
+            document.querySelectorAll('.conteo-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const idProd = e.target.getAttribute('data-id');
+                    const fis = parseFloat(e.target.value) || 0;
+                    const dObj = data.detalles.find(x => x.id_producto == idProd);
+                    const teorico = parseFloat(dObj.stock_teorico) || 0;
+                    const diff = fis - teorico;
+                    
+                    const tdDiff = document.getElementById(`diff-${idProd}`);
+                    if (diff > 0) tdDiff.innerHTML = `<span style="color:var(--success-color)">+${diff}</span>`;
+                    else if (diff < 0) tdDiff.innerHTML = `<span style="color:var(--danger-color)">${diff}</span>`;
+                    else tdDiff.innerHTML = `<span style="color:var(--text-muted)">0</span>`;
+                });
+                // Trigger once to show initial diffs if resumed
+                input.dispatchEvent(new Event('input'));
+            });
+        }
+        
+        document.getElementById('conteo-hoja-trabajo').style.display = 'block';
+        
+        const footer = document.getElementById('conteo-footer-actions');
+        if (isProcessed) {
+            footer.style.display = 'none';
+        } else {
+            footer.style.display = 'flex';
+        }
+        
+        document.getElementById('modal-conteo-ciclico-overlay').classList.add('active');
+        
+    } catch (e) {
+        console.error(e);
+    }
+};
+
+if (document.getElementById('btn-save-conteo')) {
+    document.getElementById('btn-save-conteo').addEventListener('click', async () => {
+        if (!currentConteoId) return;
+        
+        const detalles = [];
+        document.querySelectorAll('.conteo-input').forEach(input => {
+            detalles.push({
+                id_producto: parseInt(input.getAttribute('data-id')),
+                stock_fisico: parseFloat(input.value) || 0
+            });
+        });
+        
+        try {
+            const response = await apiFetch(`/inventario/conteos/${currentConteoId}`, {
+                method: 'PUT',
+                body: JSON.stringify({ detalles })
+            });
+            if (response.ok) {
+                alert('Progreso guardado correctamente.');
+            } else {
+                alert('Error al guardar el progreso.');
+            }
+        } catch (e) {
+            alert('Error de conexión.');
+        }
+    });
+}
+
+if (document.getElementById('btn-process-conteo')) {
+    document.getElementById('btn-process-conteo').addEventListener('click', async () => {
+        if (!currentConteoId) return;
+        if (!confirm('¿Estás seguro de procesar el conteo? Esto generará ajustes de inventario automáticos y actualizará el stock real del sistema.')) return;
+        
+        // First save the current progress
+        document.getElementById('btn-save-conteo').click();
+        
+        // Give it a tiny delay to ensure the save finishes before processing
+        setTimeout(async () => {
+            try {
+                const response = await apiFetch(`/inventario/conteos/${currentConteoId}/procesar`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    alert('¡Conteo procesado con éxito! El stock ha sido actualizado.');
+                    document.getElementById('modal-conteo-ciclico-overlay').classList.remove('active');
+                    loadConteos();
+                    loadAdjustments(); // Refresh historic adjustments
+                    loadProducts(true); // Force sync products
+                } else {
+                    const err = await response.json();
+                    alert(`Error: ${err.detail}`);
+                }
+            } catch (e) {
+                alert('Error de conexión.');
+            }
+        }, 500);
+    });
+}
+

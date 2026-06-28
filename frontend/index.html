@@ -553,29 +553,66 @@
                 <!-- PESTAÑA: AJUSTES DE INVENTARIO -->
                 <section id="tab-ajustes" class="tab-pane">
                     <div class="table-container-header">
-                        <h2>Ajustes Manuales de Stock</h2>
-                        <button class="action-btn-primary" id="btn-add-adjustment">
-                            <i class="fa-solid fa-plus"></i> Crear Ajuste de Inventario
-                        </button>
+                        <h2>Gestión de Inventarios y Ajustes</h2>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="action-btn-primary" id="btn-add-adjustment">
+                                <i class="fa-solid fa-plus"></i> Crear Ajuste Manual
+                            </button>
+                            <button class="action-btn-primary" id="btn-add-conteo" style="background: var(--secondary-gradient);">
+                                <i class="fa-solid fa-clipboard-list"></i> Nuevo Inventario Cíclico
+                            </button>
+                        </div>
                     </div>
-                    <div class="table-wrapper">
-                        <table class="app-table">
-                            <thead>
-                                <tr>
-                                    <th>Ajuste #</th>
-                                    <th>Fecha</th>
-                                    <th>Motivo</th>
-                                    <th>Tipo</th>
-                                    <th>Bodega</th>
-                                    <th>Asesor</th>
-                                    <th>Total Ajustado</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adjustments-table-body">
-                                <!-- Cargado dinámicamente -->
-                            </tbody>
-                        </table>
+
+                    <!-- Tabs Secundarios -->
+                    <div class="ajustes-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
+                        <button class="filter-btn active" id="btn-show-ajustes-hist">Histórico de Ajustes</button>
+                        <button class="filter-btn" id="btn-show-ajustes-ciclicos">Inventarios Selectivos / Cíclicos</button>
+                    </div>
+
+                    <!-- Vista 1: Histórico de Ajustes -->
+                    <div id="view-ajustes-hist" class="ajustes-view-pane active">
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Ajuste #</th>
+                                        <th>Fecha</th>
+                                        <th>Motivo</th>
+                                        <th>Tipo</th>
+                                        <th>Bodega</th>
+                                        <th>Asesor</th>
+                                        <th>Total Ajustado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adjustments-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Vista 2: Inventarios Cíclicos -->
+                    <div id="view-ajustes-ciclicos" class="ajustes-view-pane" style="display: none;">
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Conteo #</th>
+                                        <th>Fecha Inicio</th>
+                                        <th>Bodega</th>
+                                        <th>Auditor / Usuario</th>
+                                        <th>Estado</th>
+                                        <th>Fecha Finalizado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="conteos-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 
@@ -1854,6 +1891,62 @@
         </div>
     </div>
 
-<script src="app.js?v=5"></script>
+    <!-- MODAL CONTEO CÍCLICO -->
+    <div class="modal-overlay" id="modal-conteo-ciclico-overlay">
+        <div class="modal-box" style="max-width: 900px; width: 95%;">
+            <div class="modal-header">
+                <h2 id="conteo-ciclico-title">Inventario Selectivo / Cíclico</h2>
+                <button class="close-modal-btn" id="btn-close-conteo-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Observaciones / Motivo:</label>
+                        <input type="text" id="conteo-observaciones" class="modern-input" placeholder="Ej: Conteo mensual sección A">
+                    </div>
+                    <div class="form-group">
+                        <label>Bodega:</label>
+                        <select id="conteo-bodega" class="modern-input">
+                            <option value="1">Bodega Principal</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <button class="action-btn-primary" id="btn-start-conteo">Comenzar Conteo Físico</button>
+                    <span id="conteo-status-badge" class="status-badge" style="display:none;"></span>
+                </div>
+                
+                <div id="conteo-hoja-trabajo" style="display: none; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                    <h3>Hoja de Trabajo (Ingreso de Cantidades)</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9em; margin-bottom: 10px;">Digite la cantidad física contada. Las diferencias se calcularán automáticamente al guardar o procesar.</p>
+                    <div class="table-wrapper" style="max-height: 400px; overflow-y: auto;">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>Ref</th>
+                                    <th>Nombre</th>
+                                    <th>Marca</th>
+                                    <th>Color</th>
+                                    <th>Talla</th>
+                                    <th>Stock Sist.</th>
+                                    <th style="width: 120px;">Stock Físico</th>
+                                    <th>Diferencia</th>
+                                </tr>
+                            </thead>
+                            <tbody id="conteo-detalle-body">
+                                <!-- Detalle del conteo dinámico -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" id="conteo-footer-actions" style="margin-top: 15px; display: none; justify-content: space-between;">
+                <button class="action-btn-secondary" id="btn-save-conteo">Guardar Progreso</button>
+                <button class="action-btn-primary" id="btn-process-conteo" style="background: var(--danger-color);">Procesar (Ajustar Stock)</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=10"></script>
 </body>
 </html>

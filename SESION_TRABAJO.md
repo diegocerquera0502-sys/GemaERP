@@ -148,3 +148,25 @@ python main.py                # Levantar servidor
 - Los módulos de reporte en formato Excel están 100% operativos.
 - Preparado el terreno (commits limpios y documentados) para la inminente implementación del módulo de "Inventarios Selectivos/Cíclicos" en Ajustes Manuales.
 
+
+---
+
+## Sesion 6 — 28 Junio 2026
+
+### Implementación del Módulo de Inventarios Cíclicos / Selectivos
+- **Activación de Base de Datos**: Se habilitaron las tablas inventario_conteos e inventario_conteos_detalle para registrar los conteos físicos del almacén.
+- **Backend (API)**:
+  - Se crearon endpoints en main.py para listar conteos, obtener detalles teóricos, guardar progreso físico y procesar/generar ajustes automáticos.
+  - El sistema detecta sobrantes y faltantes automáticamente y crea movimientos de tipo Ajuste Manual en la tabla inventario_ajustes y inventario_ajustes_detalle.
+- **Frontend (UI)**:
+  - Se añadió la pestaña Inventarios Selectivos / Cíclicos dentro de Ajustes Manuales.
+  - Se construyó una ventana modal interactiva (Hoja de Trabajo) que permite digitar el stock físico y calcula la diferencia matemática en tiempo real, coloreándola de verde (sobrante) o rojo (faltante).
+  - Bugfix: Se refactorizaron los listeners del frontend a un esquema de Delegación de Eventos (event delegation) en el body y se usaron clases CSS (.active) para hacer a prueba de balas el despliegue del modal ante bloqueadores estrictos de navegador y caché.
+
+### Archivos Modificados
+- main.py: Nuevos endpoints de /inventario/conteos.
+- rontend/index.html: Nueva estructura HTML para el modal y pestañas.
+- rontend/app.js: Lógica completa de creación, guardado, edición, procesamiento de conteos cíclicos y refactorización a event delegation.
+
+### Estado al Cerrar
+- El módulo de Auditoría Física y Conteo de Inventarios está completado al 100%, operando sin errores y sincronizado permanentemente con el Stock Teórico del maestro de productos.
