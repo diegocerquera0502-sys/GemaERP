@@ -125,3 +125,26 @@ python main.py                # Levantar servidor
 ### Estado al Cerrar
 - POS completamente blindado a las políticas de Arqueo de Caja.
 - Auditoría 100% visible para control de gastos menores.
+
+---
+
+## Sesion 5 — 28 Junio 2026
+
+### Mejoras Funcionales y Reportes
+- **Generación de Reportes Excel**:
+  - Módulo de Órdenes & Entradas: Pestaña de reportes para exportar Órdenes de Compra y Entradas de Almacén a Excel (usando la librería XLSX).
+  - Módulo de Inventario: Nueva pestaña "Informes" con opción "Stock Detallado (Items)" para exportar el catálogo completo desglosado por variante y con stock real.
+- **Control de Acceso (RBAC) en Maestro de Zapatos**:
+  - Restricción confirmada: La columna "Acciones" (con botones Matriz y Editar) es invisible (100% oculta) para usuarios Asesores, Operarios y Auditores, garantizando que nadie sin rol ADMIN pueda modificar datos base ni acceder a los botones internos del catálogo.
+- **Mejoras Visuales Generales**:
+  - Arreglos de estilos en la tabla principal y carga dinámica de las pestañas internas de los módulos, imitando la experiencia Single Page Application.
+
+### Archivos Modificados
+- `frontend/index.html`: Modificación de pestañas para compras e inventarios, librería XLSX.
+- `frontend/app.js`: Lógica de exportación de Excel, toggle de reportes en Inventarios y ajuste de RBAC.
+- `main.py`: Nuevas validaciones.
+
+### Estado al Cerrar
+- Los módulos de reporte en formato Excel están 100% operativos.
+- Preparado el terreno (commits limpios y documentados) para la inminente implementación del módulo de "Inventarios Selectivos/Cíclicos" en Ajustes Manuales.
+
