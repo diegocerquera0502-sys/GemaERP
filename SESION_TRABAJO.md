@@ -67,6 +67,7 @@
 
 ## Proxima Sesion — Por Hacer
 
+1. 🚨 **URGENTE: Implementar Plan de Acción de Ciberseguridad** (Blindaje de secretos en .env, Privacidad Legal de Clientes y Anti-fuerza bruta). Ver CIBERSEGURIDAD.md.
 1. Reportes avanzados: graficas de ventas por periodo
 2. Modulo de devoluciones en UI del POS
 3. Toma fisica de inventario desde la UI
