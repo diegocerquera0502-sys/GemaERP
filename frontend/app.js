@@ -1246,18 +1246,20 @@ function setupEventListeners() {
     const editPhotoPreviewIcon = document.getElementById('edit-shoe-photo-preview-icon');
 
     window.openEditShoeModal = (referencia) => {
-        const p = matrixProducts.find(x => x.referencia === referencia);
-        if (!p) return;
+        const variantes = products.filter(x => x.referencia === referencia);
+        if (!variantes || variantes.length === 0) return;
+
+        const p = variantes[0];
 
         document.getElementById('edit-shoe-ref').value = p.referencia;
         document.getElementById('edit-shoe-name').value = p.nombre;
         document.getElementById('edit-shoe-gender').value = p.linea;
-        document.getElementById('edit-shoe-brand').value = p.sub_linea;
+        document.getElementById('edit-shoe-brand').value = p.sub_linea || '';
         document.getElementById('edit-shoe-price').value = p.precio_venta;
         
-        if (p.variantes && p.variantes.length === 1) {
-            document.getElementById('edit-shoe-color').value = p.variantes[0].color || '';
-            document.getElementById('edit-shoe-size').value = p.variantes[0].talla || '';
+        if (variantes.length === 1) {
+            document.getElementById('edit-shoe-color').value = p.color || '';
+            document.getElementById('edit-shoe-size').value = p.talla || '';
         } else {
             document.getElementById('edit-shoe-color').value = '';
             document.getElementById('edit-shoe-size').value = '';
@@ -2007,21 +2009,75 @@ document.getElementById('form-add-adjustment').addEventListener('submit', async 
 
 
 // --- COMPRAS (ÓRDENES DE COMPRA & ENTRADAS DE ALMACÉN) ---
+let allPurchaseOrders = [];
+let allStockEntries = [];
+
 async function loadPurchases() {
     await loadPurchaseOrders();
     await loadStockEntries();
+    populateFilterSuppliers();
 }
 
 async function loadPurchaseOrders() {
     try {
         const response = await apiFetch('/compras/ordenes');
         if (response.ok) {
-            const orders = await response.json();
-            renderOrdersTable(orders);
+            allPurchaseOrders = await response.json();
+            applyComprasFilter();
         }
     } catch (e) {
         console.error('Error al cargar órdenes de compra:', e);
     }
+}
+
+function populateFilterSuppliers() {
+    const select = document.getElementById('filter-compras-supplier');
+    if (!select) return;
+    const currentVal = select.value;
+    select.innerHTML = '<option value="">-- Todos --</option>';
+    
+    const supplierSet = new Set();
+    if (typeof allPurchaseOrders !== 'undefined' && allPurchaseOrders) {
+        allPurchaseOrders.forEach(o => {
+            if (o.proveedor && o.proveedor !== 'N/A') supplierSet.add(o.proveedor);
+        });
+    }
+    if (typeof allStockEntries !== 'undefined' && allStockEntries) {
+        allStockEntries.forEach(e => {
+            if (e.proveedor && e.proveedor !== 'N/A') supplierSet.add(e.proveedor);
+        });
+    }
+    
+    const suppliers = Array.from(supplierSet).sort();
+    suppliers.forEach(s => {
+        const option = document.createElement('option');
+        option.value = s;
+        option.innerText = s;
+        select.appendChild(option);
+    });
+    
+    if (suppliers.includes(currentVal)) {
+        select.value = currentVal;
+    }
+}
+
+document.getElementById('filter-compras-supplier')?.addEventListener('change', applyComprasFilter);
+
+function applyComprasFilter() {
+    const supplier = document.getElementById('filter-compras-supplier')?.value;
+    
+    let filteredOrders = allPurchaseOrders;
+    if (supplier) {
+        filteredOrders = allPurchaseOrders.filter(o => o.proveedor === supplier);
+    }
+    renderOrdersTable(filteredOrders);
+    
+    let filteredEntries = allStockEntries;
+    if (supplier) {
+        // En entradas directas puede no haber proveedor, verificamos si existe.
+        filteredEntries = allStockEntries.filter(e => e.proveedor === supplier);
+    }
+    renderEntriesTable(filteredEntries);
 }
 
 function renderOrdersTable(orders) {
@@ -2132,8 +2188,8 @@ async function loadStockEntries() {
     try {
         const response = await apiFetch('/compras/entradas');
         if (response.ok) {
-            const entries = await response.json();
-            renderEntriesTable(entries);
+            allStockEntries = await response.json();
+            applyComprasFilter();
         }
     } catch (e) {
         console.error('Error al cargar entradas de almacén:', e);
@@ -2146,17 +2202,18 @@ function renderEntriesTable(entries) {
     tbody.innerHTML = '';
     
     if (entries.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No hay entradas de almacén registradas.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No hay entradas de almacén registradas.</td></tr>';
         return;
     }
-    
+
     entries.forEach(ent => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><strong>ENT-${ent.id}</strong></td>
             <td>${ent.id_orden_compra ? `OC-${ent.id_orden_compra}` : 'Directa'}</td>
+            <td>${ent.proveedor || 'N/A'}</td>
             <td>${new Date(ent.fecha_entrada).toLocaleString()}</td>
-            <td>${ent.numero_factura_prov}</td>
+            <td>${ent.numero_factura_prov || '-'}</td>
             <td><strong>$ ${ent.total_neto.toLocaleString()}</strong></td>
             <td>${ent.usuario_recibe}</td>
             <td>
@@ -2278,16 +2335,173 @@ window.anularOC = async (id) => {
 document.getElementById('btn-show-orders').addEventListener('click', () => {
     document.getElementById('btn-show-orders').classList.add('active');
     document.getElementById('btn-show-entries').classList.remove('active');
+    document.getElementById('btn-show-reports').classList.remove('active');
     document.getElementById('view-compras-orders').style.display = 'block';
     document.getElementById('view-compras-entries').style.display = 'none';
+    document.getElementById('view-compras-reports').style.display = 'none';
 });
+
+// Toggles de Inventario
+if (document.getElementById('btn-show-inv-table')) {
+    document.getElementById('btn-show-inv-table').addEventListener('click', () => {
+        document.getElementById('btn-show-inv-table').classList.add('active');
+        document.getElementById('btn-show-inv-reports').classList.remove('active');
+        document.getElementById('view-inv-table').style.display = 'block';
+        document.getElementById('view-inv-reports').style.display = 'none';
+    });
+
+    document.getElementById('btn-show-inv-reports').addEventListener('click', () => {
+        document.getElementById('btn-show-inv-reports').classList.add('active');
+        document.getElementById('btn-show-inv-table').classList.remove('active');
+        document.getElementById('view-inv-reports').style.display = 'block';
+        document.getElementById('view-inv-table').style.display = 'none';
+    });
+}
 
 document.getElementById('btn-show-entries').addEventListener('click', () => {
     document.getElementById('btn-show-entries').classList.add('active');
     document.getElementById('btn-show-orders').classList.remove('active');
+    document.getElementById('btn-show-reports').classList.remove('active');
     document.getElementById('view-compras-entries').style.display = 'block';
     document.getElementById('view-compras-orders').style.display = 'none';
+    document.getElementById('view-compras-reports').style.display = 'none';
 });
+
+document.getElementById('btn-show-reports').addEventListener('click', () => {
+    document.getElementById('btn-show-reports').classList.add('active');
+    document.getElementById('btn-show-orders').classList.remove('active');
+    document.getElementById('btn-show-entries').classList.remove('active');
+    document.getElementById('view-compras-reports').style.display = 'block';
+    document.getElementById('view-compras-orders').style.display = 'none';
+    document.getElementById('view-compras-entries').style.display = 'none';
+});
+
+// Funciones de Exportación a Excel
+window.exportOrdersToExcel = () => {
+    if (!allPurchaseOrders || allPurchaseOrders.length === 0) {
+        alert("No hay datos de Órdenes de Compra para exportar.");
+        return;
+    }
+    const ws = XLSX.utils.json_to_sheet(allPurchaseOrders.map(o => ({
+        "OC #": o.id,
+        "Proveedor": o.proveedor,
+        "Fecha Orden": new Date(o.fecha_orden).toLocaleString(),
+        "Fecha Entrega": o.fecha_entrega || 'N/A',
+        "Total Neto": o.total_neto,
+        "Estado": o.estado
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Ordenes_Compra");
+    XLSX.writeFile(wb, "Reporte_Ordenes_Compra.xlsx");
+};
+
+window.exportInventoryDetailToExcel = () => {
+    if (!products || products.length === 0) {
+        alert("No hay datos de Inventario para exportar.");
+        return;
+    }
+    const ws = XLSX.utils.json_to_sheet(products.map(p => ({
+        "SKU / Cod.": p.sku || 'N/A',
+        "Referencia": p.referencia || 'N/A',
+        "Nombre": p.nombre || 'N/A',
+        "Línea": p.linea || 'N/A',
+        "Marca": p.sub_linea || 'N/A',
+        "Color": p.color || p.ext_1 || 'N/A',
+        "Talla": p.talla || p.ext_2 || 'N/A',
+        "Precio Venta": p.precio_venta || 0,
+        "Stock Actual": p.stock_actual || 0,
+        "Estado": p.activo ? 'Activo' : 'Inactivo'
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Inventario_Detallado");
+    XLSX.writeFile(wb, "Reporte_Inventario_Detallado.xlsx");
+};
+
+window.exportEntriesToExcel = () => {
+    if (!allStockEntries || allStockEntries.length === 0) {
+        alert("No hay datos de Entradas de Almacén para exportar.");
+        return;
+    }
+    const ws = XLSX.utils.json_to_sheet(allStockEntries.map(e => ({
+        "Entrada #": e.id,
+        "OC Ref #": e.id_orden_compra ? `OC-${e.id_orden_compra}` : 'Directa',
+        "Proveedor": e.proveedor || 'N/A',
+        "Fecha Entrada": new Date(e.fecha_entrada).toLocaleString(),
+        "Factura Prov": e.numero_factura_prov || 'N/A',
+        "Total Neto": e.total_neto,
+        "Recibido Por": e.usuario_recibe
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Entradas_Almacen");
+    XLSX.writeFile(wb, "Reporte_Entradas_Almacen.xlsx");
+};
+
+window.exportOrdersDetailToExcel = async () => {
+    try {
+        const response = await apiFetch('/compras/informes/ordenes_detallado');
+        if (!response.ok) throw new Error("Error fetching detailed orders");
+        const data = await response.json();
+        if (!data || data.length === 0) {
+            alert("No hay datos de detalles para exportar.");
+            return;
+        }
+        
+        const ws = XLSX.utils.json_to_sheet(data.map(d => ({
+            "OC #": d.OC_Num,
+            "Proveedor": d.Proveedor,
+            "Fecha Orden": new Date(d.fecha_orden).toLocaleString(),
+            "Estado": d.estado,
+            "SKU": d.sku,
+            "Producto": d.nombre,
+            "Color": d.color || '',
+            "Talla": d.talla || '',
+            "Cant. Solicitada": d.cantidad,
+            "Cant. Recibida": d.cantidad_recibida,
+            "Precio Unit.": d.precio_unitario,
+            "IVA %": d.porcentaje_iva,
+            "Total Línea": d.total_linea
+        })));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "OC_Detallado");
+        XLSX.writeFile(wb, "Reporte_OC_Detallado.xlsx");
+    } catch (error) {
+        console.error("Error exporting orders detail:", error);
+        alert("Error generando reporte: " + error.message);
+    }
+};
+
+window.exportEntriesDetailToExcel = async () => {
+    try {
+        const response = await apiFetch('/compras/informes/entradas_detallado');
+        if (!response.ok) throw new Error("Error fetching detailed entries");
+        const data = await response.json();
+        if (!data || data.length === 0) {
+            alert("No hay datos de detalles para exportar.");
+            return;
+        }
+        
+        const ws = XLSX.utils.json_to_sheet(data.map(d => ({
+            "Entrada #": d.Entrada_Num,
+            "OC Ref #": d.OC_Ref ? `OC-${d.OC_Ref}` : 'Directa',
+            "Proveedor": d.Proveedor || 'N/A',
+            "Fecha Entrada": new Date(d.fecha_entrada).toLocaleString(),
+            "Factura Prov": d.numero_factura_prov || 'N/A',
+            "SKU": d.sku,
+            "Producto": d.nombre,
+            "Color": d.color || '',
+            "Talla": d.talla || '',
+            "Cant. Ingresada": d.cantidad_recibida,
+            "Costo Unit.": d.precio_entrada,
+            "Total Línea": d.total_linea
+        })));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "ENT_Detallado");
+        XLSX.writeFile(wb, "Reporte_ENT_Detallado.xlsx");
+    } catch (error) {
+        console.error("Error exporting entries detail:", error);
+        alert("Error generando reporte: " + error.message);
+    }
+};
 
 // Modal OC Handlers
 async function populatePOSuppliers() {
@@ -2620,7 +2834,7 @@ document.getElementById('entry-po-ref').addEventListener('change', async (e) => 
                 const pendiente = it.cantidad - recibida;
                 return {
                     id_producto: it.id_producto || 0,
-                    nombre: it.nombre || `Producto ID ${it.id_producto}`,
+                    nombre: `${it.nombre || `Producto ID ${it.id_producto}`} - ${it.color && it.color !== 'N/A' ? it.color : ''} ${it.talla && it.talla !== 'N/A' ? 'T' + it.talla : ''}`.trim().replace(/ -$/, ''),
                     cantidad_recibida: pendiente,
                     max_pendiente: pendiente,
                     precio_entrada: it.precio_unitario

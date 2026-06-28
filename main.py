@@ -1344,9 +1344,12 @@ def obtener_entradas(current_user: dict = Depends(require_admin)):
     """Obtiene la lista de entradas de almacén registradas."""
     try:
         query = """
-        SELECT e.id, e.id_orden_compra, e.fecha_entrada, e.numero_factura_prov, e.total_neto, u.nombre AS usuario_recibe
+        SELECT e.id, e.id_orden_compra, e.fecha_entrada, e.numero_factura_prov, e.total_neto, u.nombre AS usuario_recibe,
+               p.razon_social AS proveedor
         FROM entradas_almacen e
         JOIN usuarios u ON e.id_usuario_recibe = u.id
+        LEFT JOIN ordenes_compra oc ON e.id_orden_compra = oc.id
+        LEFT JOIN proveedores p ON oc.id_proveedor = p.id
         ORDER BY e.id DESC
         """
         return db.fetch_all(query)
@@ -1370,7 +1373,7 @@ def obtener_detalle_entrada(id: int, current_user: dict = Depends(require_admin)
             
         # 2. Detalles (LEFT JOIN con productos por si se borraron)
         q_items = """
-        SELECT d.cantidad_recibida, p.sku, p.nombre, d.precio_entrada, d.total_linea 
+        SELECT d.cantidad_recibida, p.sku, p.nombre, d.precio_entrada, d.total_linea, p.ext_1 AS color, p.ext_2 AS talla
         FROM entradas_almacen_detalle d
         LEFT JOIN productos p ON d.id_producto = p.id
         WHERE d.id_entrada = ?
@@ -1378,6 +1381,42 @@ def obtener_detalle_entrada(id: int, current_user: dict = Depends(require_admin)
         items = db.fetch_all(q_items, (id,))
         
         return {"header": header, "items": items}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/compras/informes/ordenes_detallado", tags=["Compras"])
+def obtener_informe_ordenes_detallado(current_user: dict = Depends(require_admin)):
+    try:
+        q = """
+        SELECT oc.id AS OC_Num, p.razon_social AS Proveedor, oc.fecha_orden, oc.estado,
+               prod.sku, prod.nombre, prod.ext_1 AS color, prod.ext_2 AS talla,
+               d.cantidad, d.precio_unitario, d.porcentaje_iva, d.total_linea, d.cantidad_recibida
+        FROM ordenes_compra_detalle d
+        JOIN ordenes_compra oc ON d.id_orden = oc.id
+        LEFT JOIN proveedores p ON oc.id_proveedor = p.id
+        LEFT JOIN productos prod ON d.id_producto = prod.id
+        ORDER BY oc.id DESC, prod.nombre ASC
+        """
+        return db.fetch_all(q)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/compras/informes/entradas_detallado", tags=["Compras"])
+def obtener_informe_entradas_detallado(current_user: dict = Depends(require_admin)):
+    try:
+        q = """
+        SELECT e.id AS Entrada_Num, e.id_orden_compra AS OC_Ref, p.razon_social AS Proveedor, 
+               e.fecha_entrada, e.numero_factura_prov,
+               prod.sku, prod.nombre, prod.ext_1 AS color, prod.ext_2 AS talla,
+               d.cantidad_recibida, d.precio_entrada, d.total_linea
+        FROM entradas_almacen_detalle d
+        JOIN entradas_almacen e ON d.id_entrada = e.id
+        LEFT JOIN ordenes_compra oc ON e.id_orden_compra = oc.id
+        LEFT JOIN proveedores p ON oc.id_proveedor = p.id
+        LEFT JOIN productos prod ON d.id_producto = prod.id
+        ORDER BY e.id DESC, prod.nombre ASC
+        """
+        return db.fetch_all(q)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
