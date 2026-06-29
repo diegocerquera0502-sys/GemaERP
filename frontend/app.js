@@ -1026,11 +1026,11 @@ function setupEventListeners() {
     // FORMULARIO DE LOGIN
     document.getElementById('form-login').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('login-username').value.trim().toLowerCase();
-        const password = document.getElementById('login-password').value.trim().toLowerCase();
+        const username = document.getElementById('login-username').value.trim().toUpperCase();
+        const password = document.getElementById('login-password').value.trim();
         
         // MODO DEMO PARA NETLIFY (Frontend estático)
-        if (username.toLowerCase() === 'demo' && password.toLowerCase() === 'demo') {
+        if (username === 'DEMO' && password === 'demo') {
             const mockUser = { id: 1, username: 'demo', nombre: 'Modo Demo', rol: 'ADMIN' };
             localStorage.setItem('apishoes_token', 'mock_token_demo');
             localStorage.setItem('apishoes_user', JSON.stringify(mockUser));
