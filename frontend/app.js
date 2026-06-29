@@ -3708,18 +3708,20 @@ async function cargarEstadoCaja(userId) {
                 const movRes = await apiFetch(`/ventas/caja/movimientos/${data.id_turno}?t=${Date.now()}`);
                 const movData = await movRes.json();
                 const container = document.getElementById('caja-movimientos-container');
-                if(movData.length > 0) {
-                    let rows = movData.map(m => `
-                        <div style="display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid var(--border-color);">
-                            <span>${m.fecha.split(' ')[1]} - ${m.concepto}</span>
-                            <strong style="color: ${m.tipo_movimiento === 'INGRESO' ? 'var(--success)' : 'var(--danger)'}">
-                                ${m.tipo_movimiento === 'INGRESO' ? '+' : '-'}$${m.monto.toLocaleString()}
-                            </strong>
-                        </div>
-                    `).join('');
-                    container.innerHTML = `<strong style="font-size:13px;">Movimientos del Turno:</strong><br>${rows}`;
-                } else {
-                    container.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">No hay movimientos extra registrados en este turno.</span>';
+                if(container) {
+                    if(movData.length > 0) {
+                        let rows = movData.map(m => `
+                            <div style="display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid var(--border-color);">
+                                <span>${m.fecha.split(' ')[1]} - ${m.concepto}</span>
+                                <strong style="color: ${m.tipo_movimiento === 'INGRESO' ? 'var(--success)' : 'var(--danger)'}">
+                                    ${m.tipo_movimiento === 'INGRESO' ? '+' : '-'}$${m.monto.toLocaleString()}
+                                </strong>
+                            </div>
+                        `).join('');
+                        container.innerHTML = `<strong style="font-size:13px;">Movimientos del Turno:</strong><br>${rows}`;
+                    } else {
+                        container.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">No hay movimientos extra registrados en este turno.</span>';
+                    }
                 }
             } catch(e) {
                 console.error("Error al cargar movimientos:", e);
