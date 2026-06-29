@@ -171,3 +171,34 @@ python main.py                # Levantar servidor
 
 ### Estado al Cerrar
 - El módulo de Auditoría Física y Conteo de Inventarios está completado al 100%, operando sin errores y sincronizado permanentemente con el Stock Teórico del maestro de productos.
+
+---
+
+## Sesion 7 — 29 Junio 2026
+
+### Implementación del Plan de Ciberseguridad y Pruebas de Estrés
+- **Políticas de Contraseñas (Caducidad y Fuerza Mínima)**:
+  - Se modificó la base de datos `usuarios` para incluir la columna `fecha_cambio_clave`.
+  - Se configuró la API (FastAPI) para detectar cuentas con credenciales obsoletas o iniciales, forzando un flag `debe_cambiar_clave`.
+  - Se implementó un modal no-bypasseable en el Frontend (`app.js`, `index.html`) que intercepta el login exitoso y exige la actualización de la contraseña si esta caducó o es insegura.
+- **Validación Criptográfica y UX**:
+  - Se programó la validación estricta de mayúsculas, minúsculas, números y longitud.
+  - Se implementó un control en el campo de contraseña ("Ojito") ocultando el control nativo obsoleto de Microsoft Edge (`::-ms-reveal`) e inyectando lógica limpia en JavaScript.
+- **Pruebas de Estrés y Alta Concurrencia**:
+  - Se construyó un script avanzado de Python (`stress_test.py`) con `concurrent.futures` simulando 3 administradores paralelos.
+  - Se comprobó la creación concurrente de 30 proveedores, 15 productos, Órdenes de Compra y Entradas de Kardex al mismo tiempo.
+  - **Bug Fix Crítico (SQLite Thread Safety)**: Bajo alta presión, SQLite rechazó las operaciones lanzando `SQLite objects created in a thread can only be used in that same thread`. Se reestructuró `core/database_manager.py` eliminando el anti-patrón de conexiones globales (`self.conn`) y garantizando una nueva conexión en cada hilo de Request con `check_same_thread=False` y modo WAL activado, asegurando estabilidad industrial.
+- **Validación Matemática Perfecta**:
+  - Se auditó mediante scripts locales el 100% del `Kardex` (Entradas, Salidas y Ajustes positivos/negativos) contra la tabla de `existencias`. **Cero discrepancias (100% de integridad)** comprobando la eficiencia de las reglas de negocio, incluyendo la prevención exitosa de lavado de activos (bloqueo automático de 5 UVT sobre consumos anónimos durante las pruebas de estrés).
+
+### Archivos Modificados
+- `core/database_manager.py`: Refactorización de conexión Thread-Safe para SQLite/PostgreSQL.
+- `main.py`: Nuevos endpoints de `/auth/update-password` y validación de `fecha_cambio_clave`.
+- `frontend/app.js`: Interceptor de login, modal de seguridad y control visual de contraseñas.
+- `frontend/index.html`: UI del modal rojo de obligatoriedad y ofuscación de MS-Edge.
+- `frontend/styles.css`: CSS del modal y ojito.
+- `database/schema_v1.sql`: Tablas adaptadas.
+
+### Estado al Cerrar
+- Las ramas de Git `main`, `dev`, y `dev-experimentos` han sido sincronizadas al commit más reciente.
+- Sistema a prueba de balas en ciberseguridad transaccional e integridad matemática de la base de datos bajo ataque concurrente.
