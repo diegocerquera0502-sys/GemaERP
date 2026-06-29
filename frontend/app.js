@@ -3,8 +3,12 @@
 // FORZAR MAYÚSCULAS EN TODOS LOS INPUTS (Requerimiento UX)
 // =========================================================
 document.addEventListener('input', function (e) {
-    // Solo aplicar a inputs de texto y textareas (ignorar passwords, emails, numbers)
-    if ((e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'search')) || e.target.tagName === 'TEXTAREA') {
+    // Solo aplicar a inputs de texto y textareas (ignorar passwords ocultos o revelados, emails, numbers)
+    const isTextOrSearch = e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'search');
+    const isTextArea = e.target.tagName === 'TEXTAREA';
+    const isPasswordField = e.target.id && (e.target.id.includes('password') || e.target.id.includes('clave'));
+    
+    if ((isTextOrSearch || isTextArea) && !isPasswordField) {
         const start = e.target.selectionStart;
         const end = e.target.selectionEnd;
         e.target.value = e.target.value.toUpperCase();
@@ -4137,6 +4141,21 @@ async function loadConteos() {
 }
 
 document.body.addEventListener('click', (e) => {
+    // Toggle Password Visibility
+    if (e.target.closest('#toggle-login-password')) {
+        const toggleIcon = e.target.closest('#toggle-login-password');
+        const passwordInput = document.getElementById('login-password');
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            toggleIcon.classList.remove('fa-eye');
+            toggleIcon.classList.add('fa-eye-slash');
+        } else {
+            passwordInput.type = 'password';
+            toggleIcon.classList.remove('fa-eye-slash');
+            toggleIcon.classList.add('fa-eye');
+        }
+    }
+
     if (e.target.closest('#btn-add-conteo')) {
         currentConteoId = null;
         document.getElementById('conteo-observaciones').value = '';
