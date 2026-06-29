@@ -1947,6 +1947,37 @@
         </div>
     </div>
 
-    <script src="app.js?v=10"></script>
+    <div class="modal-overlay" id="modal-cambio-clave-obligatorio">
+        <div class="modal-box" style="max-width: 450px;">
+            <div class="modal-header">
+                <h2>Actualización de Seguridad Requerida</h2>
+            </div>
+            <div class="modal-body" style="padding-top: 15px;">
+                <p style="color: var(--danger-color); margin-bottom: 15px; font-weight: 600;">
+                    <i class="fa-solid fa-shield-halved"></i> Por políticas de seguridad corporativa, tu contraseña ha caducado o debe ser reforzada. Por favor cámbiala ahora para continuar.
+                </p>
+                <div class="form-group">
+                    <label>Contraseña Actual:</label>
+                    <input type="password" id="cc-clave-actual" class="app-input" placeholder="Ingresa tu clave actual">
+                </div>
+                <div class="form-group">
+                    <label>Nueva Contraseña:</label>
+                    <input type="password" id="cc-nueva-clave" class="app-input" placeholder="Ingresa la nueva clave">
+                    <small style="display: block; margin-top: 5px; color: var(--text-muted); font-size: 0.85em;">
+                        Debe tener al menos: 8 caracteres, 1 número y 1 letra mayúscula.
+                    </small>
+                </div>
+                <div class="form-group">
+                    <label>Confirmar Nueva Contraseña:</label>
+                    <input type="password" id="cc-confirmar-clave" class="app-input" placeholder="Repite la nueva clave">
+                </div>
+                <button class="action-btn-primary" id="btn-submit-cambio-clave" style="width: 100%; margin-top: 15px; display: flex; justify-content: center;">
+                    <i class="fa-solid fa-floppy-disk" style="margin-right: 8px;"></i> Guardar y Continuar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=11"></script>
 </body>
 </html>

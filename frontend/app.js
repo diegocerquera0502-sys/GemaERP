@@ -1052,6 +1052,13 @@ function setupEventListeners() {
                 
                 document.getElementById('profile-user-name').innerText = data.user.nombre;
                 document.getElementById('profile-user-role').innerText = data.user.rol === 'ADMIN' ? 'Administrador' : 'Operador';
+                
+                if (data.debe_cambiar_clave) {
+                    document.getElementById('login-screen').classList.remove('active');
+                    document.getElementById('modal-cambio-clave-obligatorio').classList.add('active');
+                    return;
+                }
+                
                 document.getElementById('login-screen').classList.remove('active');
                 
                 document.getElementById('form-login').reset();
@@ -4144,6 +4151,59 @@ document.body.addEventListener('click', (e) => {
     if (e.target.closest('#btn-close-conteo-modal')) {
         document.getElementById('modal-conteo-ciclico-overlay').classList.remove('active');
         if (currentConteoId) loadConteos();
+    }
+    
+    // Modal Cambio de Clave Obligatorio
+    if (e.target.closest('#btn-submit-cambio-clave')) {
+        const actual = document.getElementById('cc-clave-actual').value;
+        const nueva = document.getElementById('cc-nueva-clave').value;
+        const confirm = document.getElementById('cc-confirmar-clave').value;
+        
+        if (!actual || !nueva || !confirm) {
+            alert('Por favor, completa todos los campos.');
+            return;
+        }
+        
+        if (nueva !== confirm) {
+            alert('Las contraseñas nuevas no coinciden.');
+            return;
+        }
+        
+        if (nueva.length < 8 || !/[A-Z]/.test(nueva) || !/[0-9]/.test(nueva)) {
+            alert('La nueva contraseña no cumple con los requisitos de seguridad.');
+            return;
+        }
+        
+        const token = localStorage.getItem('apishoes_token');
+        fetch(`${API_URL}/auth/cambiar_clave`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ clave_actual: actual, nueva_clave: nueva })
+        })
+        .then(res => res.json().then(data => ({ status: res.status, ok: res.ok, body: data })))
+        .then(async response => {
+            if (response.ok) {
+                alert('¡Contraseña actualizada exitosamente!');
+                document.getElementById('modal-cambio-clave-obligatorio').classList.remove('active');
+                document.getElementById('form-login').reset();
+                document.getElementById('cc-clave-actual').value = '';
+                document.getElementById('cc-nueva-clave').value = '';
+                document.getElementById('cc-confirmar-clave').value = '';
+                
+                const user = JSON.parse(localStorage.getItem('apishoes_user'));
+                applyRBAC(user.rol);
+                await initApp();
+            } else {
+                alert(`Error: ${response.body.detail || 'No se pudo cambiar la contraseña'}`);
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Error de red al intentar cambiar la contraseña.');
+        });
     }
 });
 

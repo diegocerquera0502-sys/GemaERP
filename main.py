@@ -3,6 +3,7 @@ import sys
 import datetime
 import shutil
 import uuid
+import re
 from typing import List, Optional
 from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
@@ -77,6 +78,12 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     # Soporte para contraseñas de demostración en texto plano
     return plain_password == hashed_password
 
+def validar_clave_segura(clave: str) -> bool:
+    if len(clave) < 8: return False
+    if not re.search(r'[A-Z]', clave): return False
+    if not re.search(r'[0-9]', clave): return False
+    return True
+
 # =====================================================================
 # DEPENDENCIAS DE AUTENTICACIÓN
 # =====================================================================
@@ -102,6 +109,10 @@ def require_admin(user: dict = Depends(get_current_user_from_token)):
 class UserLogin(BaseModel):
     username: str
     password: str
+
+class UserChangePassword(BaseModel):
+    clave_actual: str
+    nueva_clave: str
 
 class UserCreate(BaseModel):
     username: str
@@ -277,7 +288,7 @@ def login(credentials: UserLogin):
     """Autentica un usuario y genera un Token JWT. Encripta contraseñas en texto plano al primer login."""
     # Consultar usuario directamente en la base
     user = db.fetch_one(
-        "SELECT id, username, password, nombre, rol, activo FROM usuarios WHERE username = ?",
+        "SELECT id, username, password, nombre, rol, activo, fecha_cambio_clave FROM usuarios WHERE username = ?",
         (credentials.username.upper(),)
     )
     
@@ -309,9 +320,21 @@ def login(credentials: UserLogin):
     }
     token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
     
+    debe_cambiar_clave = False
+    if not user["fecha_cambio_clave"]:
+        debe_cambiar_clave = True
+    else:
+        try:
+            fecha_cambio = datetime.datetime.strptime(user["fecha_cambio_clave"], "%Y-%m-%d %H:%M:%S")
+            if (datetime.datetime.now() - fecha_cambio).days >= 90:
+                debe_cambiar_clave = True
+        except Exception:
+            debe_cambiar_clave = True
+
     return {
         "access_token": token,
         "token_type": "bearer",
+        "debe_cambiar_clave": debe_cambiar_clave,
         "user": {
             "id": user["id"],
             "username": user["username"],
@@ -320,9 +343,33 @@ def login(credentials: UserLogin):
         }
     }
 
+@app.post("/auth/cambiar_clave", tags=["Autenticación"])
+def cambiar_clave(data: UserChangePassword, current_user: dict = Depends(get_current_user_from_token)):
+    user = db.fetch_one(
+        "SELECT id, password FROM usuarios WHERE id = ?",
+        (current_user["id"],)
+    )
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+        
+    if not verify_password(data.clave_actual, user["password"]):
+        raise HTTPException(status_code=400, detail="La contraseña actual es incorrecta.")
+        
+    if not validar_clave_segura(data.nueva_clave):
+        raise HTTPException(status_code=400, detail="La nueva contraseña no cumple con los requisitos de seguridad.")
+        
+    hashed = hash_password(data.nueva_clave)
+    db.execute_query(
+        "UPDATE usuarios SET password = ?, fecha_cambio_clave = CURRENT_TIMESTAMP WHERE id = ?",
+        (hashed, current_user["id"])
+    )
+    return {"message": "Contraseña actualizada exitosamente."}
+
 @app.post("/auth/register", tags=["Autenticación"])
 def registrar_usuario(new_user: UserCreate, current_user: dict = Depends(require_admin)):
     """Permite al administrador registrar un nuevo usuario con contraseña cifrada."""
+    if not validar_clave_segura(new_user.password):
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.")
     hashed_pwd = hash_password(new_user.password)
     
     ok, msg = user_logic.crear_usuario(
@@ -1089,8 +1136,8 @@ def obtener_usuarios(current_user: dict = Depends(require_admin)):
 @app.post("/usuarios", tags=["Usuarios Admin"])
 def crear_usuario(new_user: UserCreate, current_user: dict = Depends(require_admin)):
     """Permite registrar un nuevo usuario con perfil y contraseña encriptada."""
-    if len(new_user.password) < 4:
-        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
+    if not validar_clave_segura(new_user.password):
+        raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.")
         
     hashed_pwd = hash_password(new_user.password)
     ok, msg = user_logic.crear_usuario(
@@ -1108,6 +1155,8 @@ def actualizar_usuario(id: int, user_data: UserUpdate, current_user: dict = Depe
     """Actualiza datos, rol y estado activo de un usuario."""
     pwd = user_data.password
     if pwd and pwd.strip() != "":
+        if not validar_clave_segura(pwd.strip()):
+            raise HTTPException(status_code=400, detail="La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.")
         pwd = hash_password(pwd.strip())
     else:
         pwd = None
