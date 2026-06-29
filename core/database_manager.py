@@ -153,19 +153,19 @@ class DatabaseManager:
             hostname = result.hostname
             port = result.port
             
-            self.conn = psycopg2.connect(
+            conn = psycopg2.connect(
                 database=database,
                 user=username,
                 password=password,
                 host=hostname,
                 port=port
             )
-            return ConnectionWrapper(self.conn, self.is_postgres)
+            return ConnectionWrapper(conn, self.is_postgres)
         else:
-            self.conn = sqlite3.connect(self.db_path, timeout=30.0)
-            self.conn.execute("PRAGMA foreign_keys = ON")
-            self.conn.execute("PRAGMA journal_mode = WAL")
-            return ConnectionWrapper(self.conn, self.is_postgres)
+            conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False)
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA journal_mode = WAL")
+            return ConnectionWrapper(conn, self.is_postgres)
 
     def initialize_schema(self, schema_path="database/schema_v1.sql"):
         with open(schema_path, 'r', encoding='utf-8') as f:
