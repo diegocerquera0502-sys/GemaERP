@@ -6,7 +6,7 @@ import uuid
 import re
 from typing import List, Optional
 from pydantic import BaseModel
-from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
+from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Request, Body
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 import bcrypt
@@ -59,7 +59,8 @@ user_logic = UserLogic(db)
 # =====================================================================
 # CONFIGURACIÓN DE SEGURIDAD (JWT y Hashing)
 # =====================================================================
-SECRET_KEY = "APISHOES_SECRET_JWT_KEY_2026"
+import os
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "APISHOES_SECRET_JWT_KEY_2026")
 ALGORITHM = "HS256"
 
 def hash_password(password: str) -> str:
@@ -798,13 +799,10 @@ def cerrar_caja(body: CajaCerrar):
 @app.post("/ventas/caja/movimiento", tags=["Caja"])
 def movimiento_caja(body: MovimientoCaja):
     try:
-        conn = db.connect()
-        cursor = conn.cursor()
-        cursor.execute('''
+        db.execute_query('''
             INSERT INTO cajas_movimientos (id_caja_turno, id_usuario, tipo_movimiento, monto, concepto)
             VALUES (?, ?, ?, ?, ?)
         ''', (body.id_caja_turno, body.id_usuario, body.tipo_movimiento.upper(), body.monto, body.concepto))
-        conn.commit()
         return {"success": True, "message": f"{body.tipo_movimiento} registrado correctamente."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -812,18 +810,13 @@ def movimiento_caja(body: MovimientoCaja):
 @app.get("/ventas/caja/movimientos/{id_caja_turno}", tags=["Caja"])
 def obtener_movimientos_caja(id_caja_turno: int):
     try:
-        conn = db.connect()
-        import sqlite3
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute('''
+        return db.fetch_all('''
             SELECT m.*, u.nombre as usuario_nombre
             FROM cajas_movimientos m
             LEFT JOIN usuarios u ON m.id_usuario = u.id
             WHERE m.id_caja_turno = ?
             ORDER BY m.fecha DESC
         ''', (id_caja_turno,))
-        return [dict(row) for row in cursor.fetchall()]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -841,11 +834,7 @@ def registrar_devolucion_api(id_venta: int, body: DevolucionCreate):
 @app.get("/ventas/{id_venta}/detalle", tags=["Ventas POS"])
 def obtener_detalle_venta(id_venta: int):
     try:
-        conn = db.connect()
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM ventas_detalle WHERE id_venta = ?", (id_venta,))
-        items = [dict(row) for row in cursor.fetchall()]
-        return items
+        return db.fetch_all("SELECT * FROM ventas_detalle WHERE id_venta = ?", (id_venta,))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -1498,23 +1487,14 @@ def get_conteos(current_user: dict = Depends(get_current_user_from_token)):
 @app.post("/inventario/conteos")
 def create_conteo(conteo: ConteoInventarioCreate, current_user: dict = Depends(get_current_user_from_token)):
     try:
-        q_conteo = """
-            INSERT INTO inventario_conteos (id_bodega, observaciones, id_usuario, estado)
-            VALUES (?, ?, ?, 'BORRADOR')
-        """
-        params = (conteo.id_bodega, conteo.observaciones, conteo.id_usuario)
-        conteo_id = db.execute_write(q_conteo, params)
+        ok, msg = adj_logic.crear_conteo_fisico(conteo.id_bodega, 0, conteo.id_usuario, conteo.observaciones)
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
         
-        q_prod = "SELECT id, stock_actual FROM productos WHERE activo = 1"
-        productos = db.fetch_all(q_prod)
-        
-        for p in productos:
-            q_det = """
-                INSERT INTO inventario_conteos_detalle (id_conteo, id_producto, stock_teorico)
-                VALUES (?, ?, ?)
-            """
-            db.execute_write(q_det, (conteo_id, p['id'], p['stock_actual'] or 0))
-            
+        # Extract the new conteo_id from the message string (e.g. "... físico #12 creada ...")
+        import re
+        m = re.search(r'#(\d+)', msg)
+        conteo_id = int(m.group(1)) if m else None
         return {"message": "Conteo creado exitosamente", "id": conteo_id}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -1533,11 +1513,11 @@ def get_conteo_detalle(id: int, current_user: dict = Depends(get_current_user_fr
         raise HTTPException(status_code=404, detail="Conteo no encontrado")
         
     q_d = """
-        SELECT d.*, p.sku, p.referencia, p.nombre, p.linea, p.sub_linea as marca, p.color, p.talla, p.ext_1, p.ext_2
+        SELECT d.*, p.sku, p.referencia, p.nombre, p.linea, p.sub_linea as marca, p.ext_1 as color, p.ext_2 as talla, p.ext_1, p.ext_2
         FROM inventario_conteos_detalle d
         JOIN productos p ON d.id_producto = p.id
         WHERE d.id_conteo = ?
-        ORDER BY p.referencia ASC, p.talla ASC
+        ORDER BY p.referencia ASC, p.ext_2 ASC
     """
     detalle = db.fetch_all(q_d, (id,))
     return {"conteo": conteo, "detalles": detalle}
@@ -1551,7 +1531,7 @@ def update_conteo_progreso(id: int, request: ConteoUpdateRequest, current_user: 
                 SET stock_fisico = ?, diferencia = ? - stock_teorico
                 WHERE id_conteo = ? AND id_producto = ?
             """
-            db.execute_write(q, (det.stock_fisico, det.stock_fisico, id, det.id_producto))
+            db.execute_query(q, (det.stock_fisico, det.stock_fisico, id, det.id_producto))
         return {"message": "Progreso guardado"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -1559,41 +1539,66 @@ def update_conteo_progreso(id: int, request: ConteoUpdateRequest, current_user: 
 @app.post("/inventario/conteos/{id}/procesar")
 def procesar_conteo(id: int, current_user: dict = Depends(get_current_user_from_token)):
     try:
-        conteo = db.fetch_one("SELECT estado, id_bodega, id_usuario FROM inventario_conteos WHERE id = ?", (id,))
-        if not conteo or conteo['estado'] == 'PROCESADO':
-            raise HTTPException(status_code=400, detail="El conteo ya fue procesado o no existe")
-            
-        detalles = db.fetch_all("SELECT d.*, p.costo_promedio FROM inventario_conteos_detalle d JOIN productos p ON d.id_producto=p.id WHERE d.id_conteo = ?", (id,))
-        
-        for det in detalles:
-            dif = det['diferencia']
-            if dif != 0:
-                tipo_mov = 'ENTRADA' if dif > 0 else 'SALIDA'
-                cantidad_abs = abs(dif)
-                motivo = 'SOBRANTE FISICO' if dif > 0 else 'FALTANTE FISICO'
-                
-                q_aj = """
-                    INSERT INTO inventario_ajustes (motivo, observaciones, tipo_movimiento, id_bodega, id_usuario)
-                    VALUES (?, ?, ?, ?, ?)
-                """
-                ajuste_id = db.execute_write(q_aj, (motivo, f"Ajuste automático por Conteo Cíclico #{id}", tipo_mov, conteo['id_bodega'], current_user['id']))
-                
-                q_detaj = """
-                    INSERT INTO inventario_ajustes_detalle (id_ajuste, id_producto, cantidad, costo_unitario, total_linea)
-                    VALUES (?, ?, ?, ?, ?)
-                """
-                costo = det['costo_promedio'] or 0
-                db.execute_write(q_detaj, (ajuste_id, det['id_producto'], cantidad_abs, costo, cantidad_abs * costo))
-                
-                if tipo_mov == 'ENTRADA':
-                    db.execute_write("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?", (cantidad_abs, det['id_producto']))
-                else:
-                    db.execute_write("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?", (cantidad_abs, det['id_producto']))
-                
-        db.execute_write("UPDATE inventario_conteos SET estado = 'PROCESADO', fecha_procesado = CURRENT_TIMESTAMP WHERE id = ?", (id,))
+        ok, msg = adj_logic.procesar_conteo_fisico(id, current_user['id'])
+        if not ok:
+            raise HTTPException(status_code=400, detail=msg)
         return {"message": "Conteo procesado y stock actualizado correctamente"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# ==========================================
+# MAESTROS DINÁMICOS
+# ==========================================
+
+def get_maestros_endpoint(table, name):
+    @app.get(f"/maestros/{name}", tags=["Maestros"])
+    def get_list():
+        # db is global
+        return db.fetch_all(f"SELECT * FROM {table} ORDER BY id ASC")
+
+    @app.post(f"/maestros/{name}", tags=["Maestros"])
+    def create_item(data: dict = Body(...)):
+        try:
+            # db is global
+            
+            # Extract fields excluding 'id' and 'activo'/'activa'
+            fields = []
+            values = []
+            for k, v in data.items():
+                if k not in ['id', 'activo', 'activa']:
+                    fields.append(k)
+                    values.append(v)
+            
+            if not fields:
+                raise Exception("No data provided")
+                
+            cols = ", ".join(fields)
+            placeholders = ", ".join(["?"] * len(values))
+            
+            db.execute_query(f"INSERT INTO {table} ({cols}) VALUES ({placeholders})", tuple(values))
+            return {"message": "Registro creado exitosamente"}
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @app.put(f"/maestros/{name}/{{id}}/toggle", tags=["Maestros"])
+    def toggle_item(id: int):
+        try:
+            # db is global
+            col = "activa" if table == "sucursales" else "activo"
+            current = db.fetch_all(f"SELECT {col} FROM {table} WHERE id = ?", (id,))
+            if not current:
+                raise Exception("Registro no encontrado")
+            new_val = 0 if current[0][col] else 1
+            db.execute_query(f"UPDATE {table} SET {col} = ? WHERE id = ?", (new_val, id))
+            return {"message": "Estado actualizado", "new_status": new_val}
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+get_maestros_endpoint("bodegas", "bodegas")
+get_maestros_endpoint("sucursales", "sucursales")
+get_maestros_endpoint("unidades_medida", "unidades")
+get_maestros_endpoint("colores", "colores")
+get_maestros_endpoint("tallas", "tallas")
 
 # Servir archivos estáticos del frontend en la raíz
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

@@ -27,6 +27,7 @@ document.addEventListener('input', function (e) {
 // =====================================================================
 
 const API_URL = 'http://127.0.0.1:8000';
+let matrixProducts = [];
 
 // IndexedDB Wrapper
 const dbName = 'JFS_OfflineDB';
@@ -315,6 +316,7 @@ async function initApp() {
     const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
     currentDateEl.innerText = new Date().toLocaleDateString('es-ES', options).toUpperCase();
     
+    await cacheMaestrosList(); // Load dynamic masters
     await loadProducts();
                 loadInventoryMatrix();
     await loadCustomers();
@@ -3277,8 +3279,8 @@ async function loadDocumentos() {
                     tipo: 'ENT',
                     numero: e.numero_factura_prov || `ENT-${e.id}`,
                     fecha: e.fecha_entrada,
-                    tercero: `Bodega ${e.id_bodega}`,
-                    total: e.costo_total,
+                    tercero: e.proveedor || 'Proveedor General',
+                    total: e.total_neto || 0.0,
                     info: `OC Ref: ${e.id_orden_compra || 'Sin OC'}`
                 });
             });
@@ -3454,8 +3456,9 @@ let holdTickets = JSON.parse(localStorage.getItem('pos_hold_tickets') || '[]');
 
 document.getElementById('btn-hold-ticket')?.addEventListener('click', () => {
     if (cart.length === 0) return alert('El carrito está vacío.');
-    const customerId = document.getElementById('pos-customer').value;
-    const customerName = document.getElementById('pos-customer').options[document.getElementById('pos-customer').selectedIndex].text;
+    const customerSelect = document.getElementById('cart-customer');
+    const customerId = customerSelect ? customerSelect.value : '';
+    const customerName = customerSelect && customerSelect.selectedIndex > -1 ? customerSelect.options[customerSelect.selectedIndex].text : 'CONSUMIDOR FINAL';
     
     const ticket = {
         id: Date.now(),
@@ -3463,7 +3466,7 @@ document.getElementById('btn-hold-ticket')?.addEventListener('click', () => {
         customer: customerName,
         customerId: customerId,
         items: [...cart],
-        total: cart.reduce((sum, item) => sum + (item.precio_venta * item.cantidad), 0)
+        total: cart.reduce((sum, item) => sum + (item.precio * item.qty), 0)
     };
     
     holdTickets.push(ticket);
@@ -3508,7 +3511,8 @@ window.resumeTicket = (id) => {
             if (!confirm('Tus items actuales en el carrito se borrarán. ¿Continuar?')) return;
         }
         const t = holdTickets[idx];
-        document.getElementById('pos-customer').value = t.customerId;
+        const custSelect = document.getElementById('cart-customer');
+        if (custSelect) custSelect.value = t.customerId || "";
         cart = [...t.items];
         holdTickets.splice(idx, 1);
         localStorage.setItem('pos_hold_tickets', JSON.stringify(holdTickets));
@@ -3523,7 +3527,7 @@ let bodegasList = [];
 
 async function loadBodegas() {
     try {
-        const res = await apiFetch('/bodegas');
+        const res = await apiFetch('/maestros/bodegas');
         if (res.ok) bodegasList = await res.json();
     } catch(e) {}
 }
@@ -3585,23 +3589,38 @@ document.getElementById('btn-confirm-arqueo')?.addEventListener('click', async (
     
     if(!confirm('¿Está seguro de cerrar la caja con este valor declarado? El sistema calculará los descuadres y bloqueará el POS hasta su próximo ingreso.')) return;
     
-    const payload = {
-        id_usuario: 1, // Por ahora harcodeado al ADMIN en sesión
-        monto_declarado: monto,
-        observaciones: obs
-    };
-    
     try {
-        const res = await apiFetch('/ventas/cierre_caja', {
+        const userStr = localStorage.getItem('apishoes_user');
+        const user = userStr ? JSON.parse(userStr) : null;
+        const userId = user && user.id ? user.id : 1;
+        
+        // Fetch active turn state first to get id_caja_turno
+        const stateRes = await apiFetch(`/ventas/caja/estado/${userId}?t=${Date.now()}`);
+        if (!stateRes.ok) {
+            alert('Error al verificar el estado de la caja');
+            return;
+        }
+        const stateData = await stateRes.json();
+        if (!stateData.abierta) {
+            alert('No hay una caja abierta para este usuario.');
+            return;
+        }
+        
+        const payload = {
+            id_caja_turno: stateData.id_turno,
+            monto_declarado: monto,
+            observaciones: obs || "Cierre desde Módulo de Arqueo"
+        };
+        
+        const res = await apiFetch('/ventas/caja/cerrar', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(payload)
         });
+        
         if(res.ok) {
             const data = await res.json();
-            const r = data.resumen;
-            let msg = `Cierre Exitoso.\nMonto Sistema: $${r.efectivo_esperado}\nMonto Declarado: $${r.monto_declarado}\nDiferencia (Descuadre): $${r.descuadre}\n\nVentas Transferencia: $${r.tot_transfer}\nVentas Crédito: $${r.tot_credito}`;
-            alert(msg);
+            alert(data.message);
             document.getElementById('modal-arqueo-overlay').classList.remove('active');
             window.location.reload(); // Recargar para limpiar
         } else {
@@ -4232,12 +4251,16 @@ if (document.getElementById('btn-start-conteo')) {
     document.getElementById('btn-start-conteo').addEventListener('click', async () => {
         const obs = document.getElementById('conteo-observaciones').value;
         try {
+            const user = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
             const response = await apiFetch('/inventario/conteos', {
                 method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify({
                     id_bodega: 1,
                     observaciones: obs,
-                    id_usuario: currentUser.id
+                    id_usuario: user.id || 1
                 })
             });
             if (response.ok) {
@@ -4353,6 +4376,9 @@ if (document.getElementById('btn-save-conteo')) {
         try {
             const response = await apiFetch(`/inventario/conteos/${currentConteoId}`, {
                 method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify({ detalles })
             });
             if (response.ok) {
@@ -4397,3 +4423,252 @@ if (document.getElementById('btn-process-conteo')) {
     });
 }
 
+
+
+// =====================================================================
+// LÓGICA DE MAESTROS DINÁMICOS
+// =====================================================================
+let currentMaestroType = 'bodegas';
+
+document.getElementById('btn-show-maestros-bodegas')?.addEventListener('click', (e) => switchMaestroTab(e, 'bodegas'));
+document.getElementById('btn-show-maestros-sucursales')?.addEventListener('click', (e) => switchMaestroTab(e, 'sucursales'));
+document.getElementById('btn-show-maestros-unidades')?.addEventListener('click', (e) => switchMaestroTab(e, 'unidades'));
+document.getElementById('btn-show-maestros-colores')?.addEventListener('click', (e) => switchMaestroTab(e, 'colores'));
+document.getElementById('btn-show-maestros-tallas')?.addEventListener('click', (e) => switchMaestroTab(e, 'tallas'));
+
+function switchMaestroTab(e, type) {
+    document.querySelectorAll('.maestros-tabs .filter-btn').forEach(btn => btn.classList.remove('active'));
+    e.target.classList.add('active');
+    currentMaestroType = type;
+    loadMaestros(type);
+}
+
+async function loadMaestros(type) {
+    const tbody = document.getElementById('maestros-table-body');
+    if(!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Cargando...</td></tr>';
+    
+    try {
+        const res = await apiFetch('/maestros/' + type);
+        const data = await res.json();
+        
+        if (data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No hay registros</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = data.map(item => {
+            const isActivo = item.activo !== undefined ? item.activo : item.activa;
+            const estadoBadge = isActivo 
+                ? '<span class="status-badge status-entregada">ACTIVO</span>' 
+                : '<span class="status-badge status-pendiente">INACTIVO</span>';
+                
+            let nombre = item.nombre || item.valor || item.abreviacion;
+            let detalle = '';
+            if (type === 'bodegas') detalle = item.ubicacion || '';
+            if (type === 'sucursales') detalle = (item.direccion || '') + ' - ' + (item.telefono || '');
+            if (type === 'unidades') detalle = item.nombre || '';
+            
+            return `
+                <tr>
+                    <td>${item.id}</td>
+                    <td><strong>${nombre}</strong></td>
+                    <td>${detalle}</td>
+                    <td>${estadoBadge}</td>
+                    <td>
+                        <div style="display:flex; gap:5px;">
+                            <button class="action-btn-secondary" onclick="toggleMaestro('${type}', ${item.id})" title="Cambiar Estado">
+                                <i class="fa-solid fa-power-off"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:red;">Error cargando datos</td></tr>';
+    }
+}
+
+async function toggleMaestro(type, id) {
+    if(!confirm('¿Cambiar el estado de este registro?')) return;
+    try {
+        const res = await apiFetch(`/maestros/${type}/${id}/toggle`, { method: 'PUT' });
+        if(res.ok) {
+            loadMaestros(type);
+            await cacheMaestrosList(); // refresh cache
+        } else {
+            alert('Error al actualizar estado');
+        }
+    } catch(e) {
+        alert('Error de red');
+    }
+}
+
+document.getElementById('btn-add-maestro')?.addEventListener('click', () => {
+    document.getElementById('maestro-type').value = currentMaestroType;
+    document.getElementById('form-maestro').reset();
+    
+    document.getElementById('maestro-field-detalle').style.display = 'none';
+    document.getElementById('maestro-field-detalle2').style.display = 'none';
+    document.getElementById('maestro-field-detalle3').style.display = 'none';
+    
+    if (currentMaestroType === 'bodegas') {
+        document.getElementById('maestro-field-detalle').style.display = 'block';
+        document.querySelector('#maestro-field-detalle label').innerText = 'Ubicación:';
+        document.querySelector('#maestro-field-nombre label').innerText = 'Nombre de Bodega:';
+    } else if (currentMaestroType === 'sucursales') {
+        document.getElementById('maestro-field-detalle').style.display = 'block';
+        document.querySelector('#maestro-field-detalle label').innerText = 'Dirección:';
+        document.getElementById('maestro-field-detalle2').style.display = 'block';
+        document.getElementById('maestro-field-detalle3').style.display = 'block';
+        document.querySelector('#maestro-field-nombre label').innerText = 'Nombre de Sucursal:';
+    } else if (currentMaestroType === 'unidades') {
+        document.getElementById('maestro-field-detalle').style.display = 'block';
+        document.querySelector('#maestro-field-detalle label').innerText = 'Nombre completo:';
+        document.querySelector('#maestro-field-nombre label').innerText = 'Abreviación (Ej: UND):';
+    } else {
+        document.querySelector('#maestro-field-nombre label').innerText = 'Valor (Ej: BLANCO, 42):';
+    }
+    
+    document.getElementById('modal-maestro-overlay').classList.add('active');
+});
+
+document.getElementById('btn-close-maestro-modal')?.addEventListener('click', () => {
+    document.getElementById('modal-maestro-overlay').classList.remove('active');
+});
+
+document.getElementById('form-maestro')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const type = document.getElementById('maestro-type').value;
+    const nombre = document.getElementById('maestro-nombre').value.toUpperCase();
+    const det1 = document.getElementById('maestro-detalle').value.toUpperCase();
+    const det2 = document.getElementById('maestro-detalle2').value.toUpperCase();
+    const det3 = document.getElementById('maestro-detalle3').value.toUpperCase();
+    
+    let payload = {};
+    if (type === 'bodegas') {
+        payload = { nombre: nombre, ubicacion: det1 };
+    } else if (type === 'sucursales') {
+        payload = { nombre: nombre, direccion: det1, telefono: det2, encargado: det3 };
+    } else if (type === 'unidades') {
+        payload = { abreviacion: nombre, nombre: det1 };
+    } else if (type === 'colores' || type === 'tallas') {
+        payload = { valor: nombre };
+    }
+    
+    try {
+        const res = await apiFetch('/maestros/' + type, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        if(res.ok) {
+            document.getElementById('modal-maestro-overlay').classList.remove('active');
+            loadMaestros(type);
+            await cacheMaestrosList(); // Refresh global dropdowns
+        } else {
+            const err = await res.json();
+            alert('Error: ' + err.detail);
+        }
+    } catch(err) {
+        alert('Error de conexión');
+    }
+});
+
+let cachedTallas = [
+    { valor: "18", activo: 1 }, { valor: "19", activo: 1 }, { valor: "20", activo: 1 },
+    { valor: "21", activo: 1 }, { valor: "22", activo: 1 }, { valor: "23", activo: 1 },
+    { valor: "24", activo: 1 }, { valor: "25", activo: 1 }, { valor: "26", activo: 1 },
+    { valor: "27", activo: 1 }, { valor: "28", activo: 1 }, { valor: "29", activo: 1 },
+    { valor: "30", activo: 1 }, { valor: "31", activo: 1 }, { valor: "32", activo: 1 },
+    { valor: "33", activo: 1 }, { valor: "34", activo: 1 }, { valor: "35", activo: 1 },
+    { valor: "36", activo: 1 }, { valor: "37", activo: 1 }, { valor: "38", activo: 1 },
+    { valor: "39", activo: 1 }, { valor: "40", activo: 1 }, { valor: "41", activo: 1 },
+    { valor: "42", activo: 1 }, { valor: "43", activo: 1 }, { valor: "44", activo: 1 },
+    { valor: "45", activo: 1 }, { valor: "UNICA", activo: 1 }
+];
+let cachedColores = [
+    { valor: "BLANCO", activo: 1 }, { valor: "NEGRO", activo: 1 }, { valor: "AZUL", activo: 1 },
+    { valor: "ROJO", activo: 1 }, { valor: "GRIS", activo: 1 }, { valor: "CAFE", activo: 1 },
+    { valor: "BEIGE", activo: 1 }, { valor: "AMARILLO", activo: 1 }, { valor: "VERDE", activo: 1 },
+    { valor: "ROSA", activo: 1 }, { valor: "MORADO", activo: 1 }, { valor: "NARANJA", activo: 1 },
+    { valor: "MULTICOLOR", activo: 1 }, { valor: "SURTIDO", activo: 1 }
+];
+let cachedUnidades = [];
+
+async function cacheMaestrosList() {
+    try {
+        const [resTallas, resColores, resUnidades] = await Promise.all([
+            apiFetch('/maestros/tallas'),
+            apiFetch('/maestros/colores'),
+            apiFetch('/maestros/unidades')
+        ]);
+        
+        if (resTallas.ok) cachedTallas = await resTallas.json();
+        if (resColores.ok) cachedColores = await resColores.json();
+        if (resUnidades.ok) cachedUnidades = await resUnidades.json();
+        
+        populateDropdowns();
+    } catch (e) {
+        console.error("Error cacheando maestros", e);
+    }
+}
+
+function populateDropdowns() {
+    // Fill shoe color dropdowns
+    const colorSelects = document.querySelectorAll('#shoe-color, #edit-shoe-color');
+    colorSelects.forEach(sel => {
+        const currentVal = sel.value; // preserve selection
+        sel.innerHTML = '<option value="">Seleccione un color</option>';
+        cachedColores.filter(c => c.activo).forEach(c => {
+            sel.innerHTML += `<option value="${c.valor}">${c.valor}</option>`;
+        });
+        sel.innerHTML += '<option value="GENERAL">OTRA / GENERAL</option>';
+        if (currentVal) sel.value = currentVal;
+    });
+    
+    // Fill shoe size dropdowns
+    const sizeSelects = document.querySelectorAll('#shoe-size, #edit-shoe-size');
+    sizeSelects.forEach(sel => {
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">Seleccione una talla</option>';
+        cachedTallas.filter(t => t.activo).forEach(t => {
+            sel.innerHTML += `<option value="${t.valor}">${t.valor}</option>`;
+        });
+        sel.innerHTML += '<option value="UNICA">ÚNICA</option>';
+        if (currentVal) sel.value = currentVal;
+    });
+
+    // Dynamic checkboxes for Registrar Zapato colors
+    const colorsContainer = document.getElementById('shoe-colors-container');
+    if (colorsContainer) {
+        const checkedColors = Array.from(colorsContainer.querySelectorAll('input[name="shoe-color"]:checked')).map(cb => cb.value);
+        colorsContainer.innerHTML = '';
+        cachedColores.filter(c => c.activo).forEach(c => {
+            const isChecked = checkedColors.includes(c.valor) ? 'checked' : '';
+            colorsContainer.innerHTML += `
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;">
+                    <input type="checkbox" name="shoe-color" value="${c.valor}" ${isChecked}> ${c.valor}
+                </label>
+            `;
+        });
+    }
+
+    // Dynamic checkboxes for Registrar Zapato sizes
+    const sizesContainer = document.getElementById('shoe-sizes-container');
+    if (sizesContainer) {
+        const checkedSizes = Array.from(sizesContainer.querySelectorAll('input[name="shoe-size"]:checked')).map(cb => cb.value);
+        sizesContainer.innerHTML = '';
+        cachedTallas.filter(t => t.activo).forEach(t => {
+            const isChecked = checkedSizes.includes(t.valor) ? 'checked' : '';
+            sizesContainer.innerHTML += `
+                <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;">
+                    <input type="checkbox" name="shoe-size" value="${t.valor}" ${isChecked}> ${t.valor}
+                </label>
+            `;
+        });
+    }
+}

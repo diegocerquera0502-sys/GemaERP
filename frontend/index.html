@@ -824,38 +824,35 @@
                 <section id="tab-caracteristicas" class="tab-pane">
                     <div class="table-container-header">
                         <h2>Tablas de Características Maestras</h2>
+                        <button class="action-btn-primary" id="btn-add-maestro">
+                            <i class="fa-solid fa-plus"></i> Nuevo Registro
+                        </button>
                     </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; padding: 20px 0;">
-                        <!-- Bodegas -->
-                        <div class="card-summary">
-                            <div class="card-icon" style="background: rgba(59,130,246,0.1); color: #3b82f6;">
-                                <i class="fa-solid fa-warehouse"></i>
-                            </div>
-                            <div class="card-info">
-                                <h3>Bodegas</h3>
-                                <p id="count-bodegas">Cargando...</p>
-                            </div>
-                        </div>
-                        <!-- Unidades -->
-                        <div class="card-summary">
-                            <div class="card-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
-                                <i class="fa-solid fa-ruler-horizontal"></i>
-                            </div>
-                            <div class="card-info">
-                                <h3>Unidades de Medida</h3>
-                                <p id="count-unidades">Cargando...</p>
-                            </div>
-                        </div>
-                        <!-- Sucursales -->
-                        <div class="card-summary">
-                            <div class="card-icon" style="background: rgba(139,92,246,0.1); color: #8b5cf6;">
-                                <i class="fa-solid fa-store"></i>
-                            </div>
-                            <div class="card-info">
-                                <h3>Sucursales</h3>
-                                <p id="count-sucursales">Cargando...</p>
-                            </div>
-                        </div>
+
+                    <!-- Tabs Secundarios -->
+                    <div class="maestros-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center; overflow-x: auto;">
+                        <button class="filter-btn active" id="btn-show-maestros-bodegas">Bodegas</button>
+                        <button class="filter-btn" id="btn-show-maestros-sucursales">Sucursales</button>
+                        <button class="filter-btn" id="btn-show-maestros-unidades">Unidades de Medida</button>
+                        <button class="filter-btn" id="btn-show-maestros-colores">Colores</button>
+                        <button class="filter-btn" id="btn-show-maestros-tallas">Tallas</button>
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table class="app-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Valor / Nombre</th>
+                                    <th>Detalle</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="maestros-table-body">
+                                <!-- Cargado dinámicamente -->
+                            </tbody>
+                        </table>
                     </div>
                 </section>
 
@@ -1854,6 +1851,40 @@
             <div class="modal-body" id="caja-body">
                 <!-- Se llena con Javascript dependiendo del estado -->
                 <div style="text-align: center; padding: 20px;">Cargando estado de caja...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL MAESTROS DINAMICOS -->
+    <div class="modal-overlay" id="modal-maestro-overlay">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 id="modal-maestro-title">Nuevo Registro</h2>
+                <button class="modal-close" id="btn-close-maestro-modal"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-maestro">
+                    <input type="hidden" id="maestro-type">
+                    <div class="form-group" id="maestro-field-nombre">
+                        <label for="maestro-nombre">Nombre / Valor / Abreviación:</label>
+                        <input type="text" id="maestro-nombre" required class="modern-input">
+                    </div>
+                    <div class="form-group" id="maestro-field-detalle" style="display: none;">
+                        <label for="maestro-detalle">Detalle Adicional (Ubicación / Dirección):</label>
+                        <input type="text" id="maestro-detalle" class="modern-input">
+                    </div>
+                    <div class="form-group" id="maestro-field-detalle2" style="display: none;">
+                        <label for="maestro-detalle2">Teléfono:</label>
+                        <input type="text" id="maestro-detalle2" class="modern-input">
+                    </div>
+                    <div class="form-group" id="maestro-field-detalle3" style="display: none;">
+                        <label for="maestro-detalle3">Encargado:</label>
+                        <input type="text" id="maestro-detalle3" class="modern-input">
+                    </div>
+                    <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px;">
+                        <button type="submit" class="action-btn-primary">Guardar Registro</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

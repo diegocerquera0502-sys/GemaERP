@@ -11,7 +11,22 @@ CREATE TABLE IF NOT EXISTS categorias (
 CREATE TABLE IF NOT EXISTS unidades_medida (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     abreviacion TEXT NOT NULL UNIQUE, -- UND, KG, LT, etc.
-    nombre TEXT NOT NULL
+    nombre TEXT NOT NULL,
+    activo BOOLEAN DEFAULT 1
+);
+
+-- 2.1 Colores
+CREATE TABLE IF NOT EXISTS colores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    valor TEXT NOT NULL UNIQUE,
+    activo BOOLEAN DEFAULT 1
+);
+
+-- 2.2 Tallas
+CREATE TABLE IF NOT EXISTS tallas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    valor TEXT NOT NULL UNIQUE,
+    activo BOOLEAN DEFAULT 1
 );
 
 -- 3. Proveedores (Maestro de Proveedores - Estándar SAP/Siesa)
@@ -83,7 +98,8 @@ CREATE TABLE IF NOT EXISTS productos (
 CREATE TABLE IF NOT EXISTS bodegas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL UNIQUE,
-    ubicacion TEXT
+    ubicacion TEXT,
+    activo BOOLEAN DEFAULT 1
 );
 
 -- 5. Existencias (Stock por Bodega)
