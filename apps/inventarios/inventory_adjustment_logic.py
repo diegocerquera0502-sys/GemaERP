@@ -118,11 +118,32 @@ class InventoryAdjustmentLogic:
                 
                 # Si es ENTRADA, recalcular costo promedio en productos
                 if tipo_movimiento == 'ENTRADA':
+                    cursor.execute("SELECT SUM(cantidad) FROM existencias WHERE id_producto = ?", (id_prod,))
+                    row_stock = cursor.fetchone()
+                    stock_post_adjustment = float(row_stock[0]) if (row_stock and row_stock[0] is not None) else 0.0
+                    stock_actual = stock_post_adjustment - cant
+                    if stock_actual < 0:
+                        stock_actual = 0.0
+
+                    cursor.execute("SELECT costo_promedio FROM productos WHERE id = ?", (id_prod,))
+                    row_prod = cursor.fetchone()
+                    costo_actual = float(row_prod[0]) if (row_prod and row_prod[0] is not None) else 0.0
+
+                    cantidad_entrada = float(cant)
+                    costo_entrada = float(costo)
+
+                    total_stock_nuevo = stock_actual + cantidad_entrada
+                    if total_stock_nuevo > 0:
+                        nuevo_costo = ((stock_actual * costo_actual) + (cantidad_entrada * costo_entrada)) / total_stock_nuevo
+                    else:
+                        nuevo_costo = costo_entrada
+                    nuevo_costo = round(nuevo_costo, 2)
+
                     cursor.execute("""
                         UPDATE productos 
-                        SET costo_promedio = (COALESCE(costo_promedio, 0) + ?) / 2
+                        SET costo_promedio = ?
                         WHERE id = ?
-                    """, (costo, id_prod))
+                    """, (nuevo_costo, id_prod))
 
             # 5. Contabilizar Ajuste (Partida Doble PUC)
             cursor.execute("SELECT COALESCE(MAX(numero), 0) + 1 FROM comprobantes WHERE tipo_comprobante = 'DIARIO'")

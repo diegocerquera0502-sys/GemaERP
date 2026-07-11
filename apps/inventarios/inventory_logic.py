@@ -71,28 +71,61 @@ class InventoryLogic:
         """
         params_existencias = (id_producto, id_bodega, ajuste_cantidad, ajuste_cantidad)
 
-        # 3. Si es ENTRADA, actualizar costo promedio en tabla productos (simplificado)
-        query_costo = None
-        params_costo = None
+        # 3. Si es ENTRADA, calcular y actualizar el costo promedio ponderado móvil
+        nuevo_costo = None
         if tipo.upper() == 'ENTRADA':
-            query_costo = """
-            UPDATE productos 
-            SET costo_promedio = (COALESCE(costo_promedio, 0) + ?) / 2
-            WHERE id = ?
-            """
-            params_costo = (costo_unitario, id_producto)
+            local_conn = None
+            curr_cursor = cursor
+            if curr_cursor is None:
+                local_conn = self.db.connect()
+                curr_cursor = local_conn.cursor()
+                
+            try:
+                # A. Obtener stock total actual (antes de sumar la nueva entrada)
+                curr_cursor.execute("SELECT SUM(cantidad) FROM existencias WHERE id_producto = ?", (id_producto,))
+                row_stock = curr_cursor.fetchone()
+                stock_actual = float(row_stock[0]) if (row_stock and row_stock[0] is not None) else 0.0
+                
+                # B. Obtener costo promedio actual
+                curr_cursor.execute("SELECT costo_promedio FROM productos WHERE id = ?", (id_producto,))
+                row_prod = curr_cursor.fetchone()
+                costo_actual = float(row_prod[0]) if (row_prod and row_prod[0] is not None) else 0.0
+                
+                # C. Calcular promedio ponderado
+                cantidad_entrada = float(cantidad)
+                costo_entrada = float(costo_unitario)
+                
+                total_stock_nuevo = stock_actual + cantidad_entrada
+                if total_stock_nuevo > 0:
+                    nuevo_costo = ((stock_actual * costo_actual) + (cantidad_entrada * costo_entrada)) / total_stock_nuevo
+                else:
+                    nuevo_costo = costo_entrada
+                nuevo_costo = round(nuevo_costo, 2)
+            finally:
+                if local_conn:
+                    local_conn.close()
 
         if cursor is not None:
             cursor.execute(query_kardex, params_kardex)
             cursor.execute(query_existencias, params_existencias)
-            if query_costo:
-                cursor.execute(query_costo, params_costo)
+            if nuevo_costo is not None:
+                cursor.execute("UPDATE productos SET costo_promedio = ? WHERE id = ?", (nuevo_costo, id_producto))
             return True, "Operación exitosa"
         else:
-            operaciones = [(query_kardex, params_kardex), (query_existencias, params_existencias)]
-            if query_costo:
-                operaciones.append((query_costo, params_costo))
-            return self.db.execute_transaction(operaciones)
+            conn = self.db.connect()
+            cursor_tx = conn.cursor()
+            try:
+                cursor_tx.execute(query_kardex, params_kardex)
+                cursor_tx.execute(query_existencias, params_existencias)
+                if nuevo_costo is not None:
+                    cursor_tx.execute("UPDATE productos SET costo_promedio = ? WHERE id = ?", (nuevo_costo, id_producto))
+                conn.commit()
+                return True, "Operación exitosa"
+            except Exception as e:
+                conn.rollback()
+                return False, str(e)
+            finally:
+                conn.close()
 
     def obtener_existencias(self, id_producto=None):
         conn = self.db.connect()

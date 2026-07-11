@@ -83,18 +83,30 @@ class ReturnsLogic:
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, (id_devolucion, id_p, cant, precio, v_iva, v_inc, total_linea))
 
-                # Incrementar stock físico
+                # Obtener o crear Bodega de Averías/Cuarentena virtual
+                cursor.execute("SELECT id FROM bodegas WHERE nombre = 'BODEGA DE AVERIAS'")
+                row_bod = cursor.fetchone()
+                if row_bod:
+                    id_bodega_devolucion = row_bod[0]
+                else:
+                    cursor.execute("""
+                        INSERT INTO bodegas (nombre, ubicacion, es_virtual, activo)
+                        VALUES ('BODEGA DE AVERIAS', 'SECCIÓN DE PRODUCTOS DEVUELTOS/DEFECTUOSOS', 1, 1)
+                    """)
+                    id_bodega_devolucion = cursor.lastrowid
+
+                # Incrementar stock físico en la bodega de averías
                 cursor.execute("""
                     INSERT INTO existencias (id_producto, id_bodega, cantidad)
-                    VALUES (?, 1, ?)
+                    VALUES (?, ?, ?)
                     ON CONFLICT(id_producto, id_bodega) DO UPDATE SET cantidad = cantidad + ?
-                """, (id_p, cant, cant))
+                """, (id_p, id_bodega_devolucion, cant, cant))
 
-                # Registrar movimiento en Kardex (ENTRADA)
+                # Registrar movimiento en Kardex (ENTRADA) en la bodega de averías
                 cursor.execute("""
                     INSERT INTO kardex (id_producto, id_bodega, tipo_movimiento, cantidad, costo_unitario, documento_referencia, observaciones)
-                    VALUES (?, 1, 'ENTRADA', ?, ?, ?, ?)
-                """, (id_p, cant, costo_u, f"DEV-{id_devolucion}", f"Devolución Venta ID {id_venta}"))
+                    VALUES (?, ?, 'ENTRADA', ?, ?, ?, ?)
+                """, (id_p, id_bodega_devolucion, cant, costo_u, f"DEV-{id_devolucion}", f"Devolución Venta ID {id_venta} - Ingreso a Averías"))
 
             # 5. Contabilizar asientos reversos de la devolución en un nuevo Comprobante Diario
             cursor.execute("SELECT COALESCE(MAX(numero), 0) + 1 FROM comprobantes WHERE tipo_comprobante = 'DIARIO'")
