@@ -812,3 +812,11 @@ CREATE TABLE IF NOT EXISTS configuracion (
 
 INSERT OR IGNORE INTO configuracion (id, nit, razon_social, iva_defecto, uvt_vigente, impuesto_bolsa, ciudad)
 VALUES (1, '900000000-1', 'JFSTORE POS SAS', 19.00, 50000.00, 100.00, 'BOGOTA');
+
+-- 34. Índices para Optimización y Agilización de Consultas (Rendimiento 10k+)
+CREATE INDEX IF NOT EXISTS idx_productos_sku ON productos(sku);
+CREATE INDEX IF NOT EXISTS idx_productos_referencia ON productos(referencia);
+CREATE INDEX IF NOT EXISTS idx_ventas_fecha ON ventas(fecha_venta);
+CREATE INDEX IF NOT EXISTS idx_ventas_cliente ON ventas(id_cliente);
+CREATE INDEX IF NOT EXISTS idx_kardex_producto_fecha ON kardex(id_producto, fecha);
+CREATE INDEX IF NOT EXISTS idx_clientes_nit ON clientes(nit);
