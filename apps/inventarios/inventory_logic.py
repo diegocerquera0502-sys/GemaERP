@@ -258,23 +258,28 @@ class InventoryLogic:
         if cantidad <= 0:
             return False, "Cantidad debe ser mayor a 0."
             
+        import datetime
         conn = self.db.connect()
         cursor = conn.cursor()
         try:
             # 1. Validar stock origen
             cursor.execute("SELECT cantidad FROM existencias WHERE id_producto = ? AND id_bodega = ?", (id_producto, id_bodega_origen))
-            stock_origen = cursor.fetchone()
-            if not stock_origen or stock_origen['cantidad'] < cantidad:
+            stock_row = cursor.fetchone()
+            stock_origen = float(stock_row[0]) if stock_row else 0.0
+            if stock_origen < cantidad:
                 raise ValueError("Stock insuficiente en la bodega de origen.")
                 
             cursor.execute("SELECT costo_promedio FROM productos WHERE id = ?", (id_producto,))
-            costo_u = cursor.fetchone()['costo_promedio']
+            costo_row = cursor.fetchone()
+            costo_u = float(costo_row[0]) if (costo_row and costo_row[0] is not None) else 0.0
+            
+            doc_ref = f"TRAS-{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
             
             # 2. Registrar Salida
-            self.registrar_movimiento(id_producto, id_bodega_origen, 'SALIDA', cantidad, costo_u, 'TRASLADO', f"Traslado a Bodega {id_bodega_destino}: {observaciones}", cursor)
+            self.registrar_movimiento(id_producto, id_bodega_origen, 'SALIDA', cantidad, costo_u, doc_ref, f"Traslado a Bodega {id_bodega_destino}: {observaciones}", cursor)
             
             # 3. Registrar Entrada
-            self.registrar_movimiento(id_producto, id_bodega_destino, 'ENTRADA', cantidad, costo_u, 'TRASLADO', f"Traslado desde Bodega {id_bodega_origen}: {observaciones}", cursor)
+            self.registrar_movimiento(id_producto, id_bodega_destino, 'ENTRADA', cantidad, costo_u, doc_ref, f"Traslado desde Bodega {id_bodega_origen}: {observaciones}", cursor)
             
             # 4. Auditoría
             cursor.execute("INSERT INTO auditoria (tabla_afectada, accion, id_usuario, datos_nuevos) VALUES (?, ?, ?, ?)",

@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS bodegas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL UNIQUE,
     ubicacion TEXT,
+    id_sucursal INTEGER DEFAULT 1,
+    es_virtual BOOLEAN DEFAULT 0,
     activo BOOLEAN DEFAULT 1
 );
 
@@ -149,9 +151,10 @@ CREATE TABLE IF NOT EXISTS usuarios (
     nombre TEXT NOT NULL,
     rol TEXT DEFAULT 'OPERADOR', -- ADMIN, OPERADOR, AUDITOR
     activo BOOLEAN DEFAULT 1,
+    id_sucursal INTEGER DEFAULT 1,
+    fecha_cambio_clave TIMESTAMP,
     intentos_fallidos INTEGER DEFAULT 0,
-    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    fecha_cambio_clave TIMESTAMP
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 8. Datos Maestros Iniciales (Seeds)
@@ -203,6 +206,7 @@ CREATE TABLE IF NOT EXISTS ordenes_compra_detalle (
     porcentaje_inc DECIMAL(5, 2) DEFAULT 0.00,
     valor_inc DECIMAL(18, 2) DEFAULT 0.00,
     total_linea DECIMAL(18, 2) NOT NULL,
+    cantidad_recibida DECIMAL(18, 2) DEFAULT 0.00,
     FOREIGN KEY (id_orden) REFERENCES ordenes_compra(id),
     FOREIGN KEY (id_producto) REFERENCES productos(id)
 );
@@ -220,6 +224,8 @@ CREATE TABLE IF NOT EXISTS entradas_almacen (
     fecha_factura_proveedor DATE,
     tipo_documento_soporte TEXT DEFAULT 'FACTURA_ELECTRONICA',
     observaciones TEXT,
+    saldo_pendiente DECIMAL(18, 2) DEFAULT 0.00,
+    id_sucursal INTEGER DEFAULT 1,
     FOREIGN KEY (id_orden_compra) REFERENCES ordenes_compra(id),
     FOREIGN KEY (id_usuario_recibe) REFERENCES usuarios(id)
 );
@@ -259,7 +265,9 @@ CREATE TABLE IF NOT EXISTS clientes (
     tipo_persona TEXT DEFAULT 'NATURAL',
     departamento TEXT DEFAULT 'BOGOTA D.C.',
     activo BOOLEAN DEFAULT 1,
-    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    puntos INTEGER DEFAULT 0,
+    aceptacion_tratamiento_datos BOOLEAN DEFAULT 0
 );
 
 -- 15. Ventas (Cabecera POS)
@@ -286,6 +294,9 @@ CREATE TABLE IF NOT EXISTS ventas (
     xml_documento TEXT,
     xml_respuesta TEXT,
     fecha_transmision TIMESTAMP,
+    saldo_pendiente DECIMAL(18, 2) DEFAULT 0.00,
+    id_sucursal INTEGER DEFAULT 1,
+    id_vendedor INTEGER DEFAULT 1,
     FOREIGN KEY (id_cliente) REFERENCES clientes(id),
     FOREIGN KEY (id_usuario_vende) REFERENCES usuarios(id)
 );
@@ -784,3 +795,20 @@ CREATE TABLE IF NOT EXISTS cajas_movimientos (
     concepto TEXT,
     fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 33. Módulo de Configuración General de la Empresa
+CREATE TABLE IF NOT EXISTS configuracion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nit TEXT NOT NULL,
+    razon_social TEXT NOT NULL,
+    nombre_comercial TEXT,
+    iva_defecto DECIMAL(5,2) DEFAULT 19.00,
+    uvt_vigente DECIMAL(10,2) DEFAULT 50000.00,
+    impuesto_bolsa DECIMAL(5,2) DEFAULT 100.00,
+    ciudad TEXT DEFAULT 'BOGOTA',
+    direccion TEXT,
+    telefono TEXT
+);
+
+INSERT OR IGNORE INTO configuracion (id, nit, razon_social, iva_defecto, uvt_vigente, impuesto_bolsa, ciudad)
+VALUES (1, '900000000-1', 'JFSTORE POS SAS', 19.00, 50000.00, 100.00, 'BOGOTA');

@@ -213,6 +213,14 @@ class NominaLineaUpdate(BaseModel):
     otras_deducciones: float
 
 
+class TrasladoCreate(BaseModel):
+    id_producto: int
+    id_bodega_origen: int
+    id_bodega_destino: int
+    cantidad: float
+    observaciones: Optional[str] = ""
+
+
 class MovimientoCaja(BaseModel):
     id_caja_turno: int
     id_usuario: int
@@ -697,6 +705,21 @@ def cambiar_estado_producto(id: int, body: dict, current_user: dict = Depends(re
     estado = "activado" if activo else "inactivado"
     return {"success": True, "message": f"Producto {estado} correctamente."}
 
+@app.post("/inventario/traslados", tags=["Inventario"])
+def registrar_traslado(data: TrasladoCreate, current_user: dict = Depends(get_current_user_from_token)):
+    """Registra un traslado de inventario entre bodegas."""
+    ok, msg = inv_logic.realizar_traslado(
+        id_producto=data.id_producto,
+        cantidad=data.cantidad,
+        id_bodega_origen=data.id_bodega_origen,
+        id_bodega_destino=data.id_bodega_destino,
+        id_usuario=current_user["id"],
+        observaciones=data.observaciones or ""
+    )
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
 @app.get("/productos/{id}/movimientos", tags=["Inventario"])
 def obtener_movimientos_producto(id: int, current_user: dict = Depends(get_current_user_from_token)):
     """Retorna el Kardex completo (entradas y salidas) de un producto especifico."""
@@ -705,37 +728,54 @@ def obtener_movimientos_producto(id: int, current_user: dict = Depends(get_curre
         cursor = conn.cursor()
         query = """
             SELECT
-                k.fecha_movimiento,
+                k.fecha,
                 k.tipo_movimiento,
-                k.documento_origen,
-                k.numero_documento,
+                k.documento_referencia,
                 k.cantidad,
                 k.costo_unitario,
-                k.costo_total,
-                k.saldo_cantidad,
-                k.saldo_valor,
                 k.observaciones
             FROM kardex k
             WHERE k.id_producto = ?
-            ORDER BY k.fecha_movimiento ASC, k.id ASC
+            ORDER BY k.fecha ASC, k.id ASC
         """
         cursor.execute(query, (id,))
         rows = cursor.fetchall()
         conn.close()
 
         movimientos = []
+        running_stock = 0.0
         for r in rows:
+            fecha, tipo, doc_ref, cantidad, costo_unitario, observaciones = r
+            cantidad = float(cantidad)
+            costo_unitario = float(costo_unitario)
+            
+            # Determine direction of stock change
+            if tipo == 'ENTRADA':
+                running_stock += cantidad
+            elif tipo == 'SALIDA':
+                running_stock -= cantidad
+            elif tipo == 'AJUSTE':
+                if 'SALIDA' in (observaciones or '').upper():
+                    running_stock -= cantidad
+                else:
+                    running_stock += cantidad
+            elif tipo == 'TRASLADO':
+                if 'SALIDA' in (observaciones or '').upper() or 'DESDE' in (observaciones or '').upper():
+                    running_stock -= cantidad
+                else:
+                    running_stock += cantidad
+            
             movimientos.append({
-                "fecha":            r[0],
-                "tipo":             r[1],
-                "documento":        r[2],
-                "numero_doc":       r[3],
-                "cantidad":         float(r[4]) if r[4] else 0,
-                "costo_unitario":   float(r[5]) if r[5] else 0,
-                "costo_total":      float(r[6]) if r[6] else 0,
-                "saldo_cantidad":   float(r[7]) if r[7] else 0,
-                "saldo_valor":      float(r[8]) if r[8] else 0,
-                "observaciones":    r[9] or ""
+                "fecha":            fecha,
+                "tipo":             tipo,
+                "documento":        doc_ref or "",
+                "numero_doc":       "",
+                "cantidad":         cantidad,
+                "costo_unitario":   costo_unitario,
+                "costo_total":      cantidad * costo_unitario,
+                "saldo_cantidad":   running_stock,
+                "saldo_valor":      running_stock * costo_unitario,
+                "observaciones":    observaciones or ""
             })
         return movimientos
     except Exception as e:
@@ -763,11 +803,12 @@ def obtener_producto_detalle(id: int):
 # --- VENTAS POS ---
 
 @app.post("/ventas", tags=["Ventas POS"])
-def registrar_venta(venta: SaleCreate):
+def registrar_venta(venta: SaleCreate, current_user: dict = Depends(get_current_user_from_token)):
     """Procesa una venta POS. Soporta pagos de contado, crédito total, o pagos parciales con cartera."""
     try:
         # 1. Asegurar turno de caja abierto
-        turno = sales_logic.obtener_turno_activo(id_usuario=venta.id_usuario_vende)
+        user_id = current_user["id"]
+        turno = sales_logic.obtener_turno_activo(id_usuario=user_id)
         if not turno:
             raise HTTPException(status_code=400, detail="No hay un turno de caja abierto. Debe abrir caja antes de facturar.")
 
@@ -793,7 +834,7 @@ def registrar_venta(venta: SaleCreate):
         # 4. Procesar en Base de Datos (Atómico)
         success, res = sales_logic.procesar_venta(
             id_cliente=venta.id_cliente,
-            id_usuario=venta.id_usuario_vende,
+            id_usuario=user_id,
             id_vendedor=venta.id_vendedor,
             medio_pago=medio_final,
             items=items_tuplas,
@@ -813,7 +854,7 @@ def registrar_venta(venta: SaleCreate):
                 id_cliente=venta.id_cliente,
                 monto=venta.abono_inicial,
                 medio_pago='EFECTIVO', # Se asume abono inicial en efectivo en caja
-                id_usuario=venta.id_usuario_vende
+                id_usuario=user_id
             )
             if not ok_abono:
                 print(f"Error al registrar abono parcial de la venta: {msg_abono}")
@@ -980,7 +1021,7 @@ def obtener_clientes(activo: Optional[int] = None):
 
 
 @app.post("/clientes", tags=["Clientes"])
-def registrar_cliente(cli: CustomerCreate):
+def registrar_cliente(cli: CustomerCreate, current_user: dict = Depends(get_current_user_from_token)):
     """Registra un nuevo cliente en el sistema."""
     ok, msg = sales_logic.registrar_cliente(
         nit=cli.nit,
@@ -1062,7 +1103,7 @@ def obtener_proveedores():
 
 
 @app.post("/proveedores", tags=["Proveedores"])
-def registrar_proveedor(prov: SupplierCreate):
+def registrar_proveedor(prov: SupplierCreate, current_user: dict = Depends(require_admin)):
     """Registra un nuevo proveedor en el sistema."""
     ok, msg = supplier_logic.registrar_proveedor(
         nit=prov.nit,
@@ -1072,11 +1113,30 @@ def registrar_proveedor(prov: SupplierCreate):
         email=prov.email,
         direccion=prov.direccion.upper(),
         ciudad=prov.ciudad.upper(),
-        lead_time=prov.lead_time_dias
+        lead_time=prov.lead_time_dias,
+        id_usuario=current_user["id"]
     )
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
     return {"success": True, "message": msg}
+
+@app.put("/proveedores/{id}", tags=["Proveedores"])
+def actualizar_proveedor(id: int, prov: SupplierCreate, current_user: dict = Depends(require_admin)):
+    """Actualiza un proveedor existente."""
+    data = {
+        "nit": prov.nit,
+        "razon_social": prov.razon_social.upper(),
+        "nombre_comercial": prov.razon_social.upper(),
+        "telefono": prov.telefono,
+        "email": prov.email,
+        "direccion": prov.direccion.upper(),
+        "ciudad": prov.ciudad.upper(),
+        "lead_time_dias": prov.lead_time_dias
+    }
+    ok, msg = supplier_logic.actualizar_proveedor(id, data, id_usuario=current_user["id"])
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": "Proveedor actualizado correctamente."}
 
 @app.delete("/proveedores/{id}", tags=["Proveedores"])
 def desactivar_proveedor(id: int, current_user: dict = Depends(require_admin)):

@@ -1492,8 +1492,8 @@ function setupEventListeners() {
             let url = '/proveedores';
             let method = 'POST';
             if (id) {
-                alert("La edición de proveedores completa no está implementada en backend en esta iteración. Pero se puede inactivar.");
-                return;
+                url = `/proveedores/${id}`;
+                method = 'PUT';
             }
             const response = await apiFetch(url, {
                 method: method,
@@ -3444,8 +3444,8 @@ window.editarProveedor = (id, nit, nombre, telefono, email, ciudad, direccion, l
     if(document.getElementById('supplier-email')) document.getElementById('supplier-email').value = email;
     if(document.getElementById('supplier-city')) document.getElementById('supplier-city').value = ciudad;
     if(document.getElementById('supplier-address')) document.getElementById('supplier-address').value = direccion;
-    if(document.getElementById('supplier-lead')) document.getElementById('supplier-lead').value = leadTime;
-    document.getElementById('modal-supplier-title').textContent = 'Ver Proveedor (Edición Backend en Próx Iteración)';
+    if(document.getElementById('supplier-leadtime')) document.getElementById('supplier-leadtime').value = leadTime;
+    document.getElementById('modal-supplier-title').textContent = 'Editar Proveedor';
     document.getElementById('modal-add-supplier-overlay').classList.add('active');
 };
 
