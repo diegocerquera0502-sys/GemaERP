@@ -476,7 +476,56 @@
                     </div>
                 </section>
 
-                <!-- PESTAÑA: REPORTES -->
+                <!-- PESTAÑA: TRASLADOS DE INVENTARIO -->
+<section id="tab-traslados" class="tab-pane">
+    <div class="table-container-header">
+        <h2>Traslados de Inventario entre Bodegas</h2>
+    </div>
+    
+    <div style="max-width: 600px; background: var(--bg-surface); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 20px;">
+        <form id="form-traslado" style="display: grid; grid-template-columns: 1fr; gap: 20px;">
+            <div class="form-group">
+                <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Producto a Trasladar</label>
+                <select id="traslado-producto" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                    <!-- Cargado dinámicamente -->
+                </select>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="form-group">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Bodega de Origen</label>
+                    <select id="traslado-origen" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                        <!-- Cargado dinámicamente -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Bodega de Destino</label>
+                    <select id="traslado-destino" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                        <!-- Cargado dinámicamente -->
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Cantidad a Trasladar</label>
+                <input type="number" id="traslado-cantidad" min="0.01" step="any" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+            </div>
+            
+            <div class="form-group">
+                <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Observaciones / Detalle</label>
+                <input type="text" id="traslado-obs" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" placeholder="Ej: Traslado de stock por alta rotación">
+            </div>
+            
+            <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+                <button type="submit" class="action-btn-primary">
+                    <i class="fa-solid fa-truck-moving"></i> Registrar Traslado
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<!-- PESTAÑA: REPORTES -->
                 <section id="tab-reportes" class="tab-pane">
                     <div class="reportes-grid">
                         <div class="report-card">
