@@ -22,6 +22,7 @@ from apps.ventas.sales_logic import SalesLogic
 from apps.compras.supplier_logic import SupplierLogic
 from apps.compras.purchase_order_logic import PurchaseOrderLogic
 from apps.usuarios.user_logic import UserLogic
+from apps.nomina.payroll_logic import PayrollLogic
 
 app = FastAPI(
     title="JFStore API",
@@ -55,6 +56,8 @@ sales_logic = SalesLogic(db)
 supplier_logic = SupplierLogic(db)
 po_logic = PurchaseOrderLogic(db)
 user_logic = UserLogic(db)
+payroll_logic = PayrollLogic(db)
+
 
 # =====================================================================
 # CONFIGURACIÓN DE SEGURIDAD (JWT y Hashing)
@@ -103,6 +106,14 @@ def require_admin(user: dict = Depends(get_current_user_from_token)):
     if user.get("rol") != "ADMIN":
         raise HTTPException(status_code=403, detail="Acceso denegado. Se requieren privilegios de Administrador.")
     return user
+
+def get_user_bodega(current_user: dict) -> int:
+    id_suc = current_user.get("id_sucursal", 1)
+    res = db.fetch_one("SELECT id FROM bodegas WHERE id_sucursal = ? ORDER BY id ASC", (id_suc,))
+    if res:
+        return res["id"]
+    return 1 # Fallback
+
 
 # =====================================================================
 # MODELOS PYDANTIC PARA VALIDACIÓN
@@ -159,6 +170,48 @@ class CajaCerrar(BaseModel):
     id_caja_turno: int
     monto_declarado: float
     observaciones: Optional[str] = ""
+
+# --- MODELOS CONFIGURACION, PRIVACIDAD Y NOMINA ---
+class ConfiguracionUpdate(BaseModel):
+    nit: str
+    razon_social: str
+    nombre_comercial: Optional[str] = None
+    iva_defecto: float
+    uvt_vigente: float
+    impuesto_bolsa: float
+    ciudad: Optional[str] = 'BOGOTA'
+    direccion: Optional[str] = None
+    telefono: Optional[str] = None
+
+class ClienteTratamientoDatosUpdate(BaseModel):
+    aceptacion_tratamiento_datos: bool
+
+class EmpleadoCreate(BaseModel):
+    tipo_documento: Optional[str] = "CC"
+    documento: str
+    nombre_completo: str
+    telefono: Optional[str] = ""
+    email: Optional[str] = ""
+    direccion: Optional[str] = ""
+    banco_nombre: Optional[str] = ""
+    banco_tipo_cuenta: Optional[str] = "AHORROS"
+    banco_numero_cuenta: Optional[str] = ""
+    salario_base: float
+    tipo_contrato: Optional[str] = "TERMINO INDEFINIDO"
+    fecha_ingreso: str
+    riesgo_arl: Optional[str] = "CLASE I"
+    activo: Optional[int] = 1
+
+class NominaGenerar(BaseModel):
+    mes: int
+    anio: int
+
+class NominaLineaUpdate(BaseModel):
+    dias_trabajados: int
+    horas_extras: float
+    otros_devengados: float
+    otras_deducciones: float
+
 
 class MovimientoCaja(BaseModel):
     id_caja_turno: int
@@ -289,7 +342,7 @@ def login(credentials: UserLogin):
     """Autentica un usuario y genera un Token JWT. Encripta contraseñas en texto plano al primer login."""
     # Consultar usuario directamente en la base
     user = db.fetch_one(
-        "SELECT id, username, password, nombre, rol, activo, fecha_cambio_clave FROM usuarios WHERE username = ?",
+        "SELECT id, username, password, nombre, rol, activo, id_sucursal, intentos_fallidos, fecha_cambio_clave FROM usuarios WHERE username = ?",
         (credentials.username.upper(),)
     )
     
@@ -297,10 +350,38 @@ def login(credentials: UserLogin):
         raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos.")
     
     if not user["activo"]:
-        raise HTTPException(status_code=403, detail="El usuario se encuentra inactivo.")
+        raise HTTPException(
+            status_code=403, 
+            detail="El usuario se encuentra inactivo o bloqueado. Contacte al administrador."
+        )
         
     if not verify_password(credentials.password, user["password"]):
-        raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos.")
+        nuevo_intento = (user["intentos_fallidos"] or 0) + 1
+        if nuevo_intento >= 5:
+            db.execute_query(
+                "UPDATE usuarios SET activo = 0, intentos_fallidos = 0 WHERE id = ?",
+                (user["id"],)
+            )
+            raise HTTPException(
+                status_code=403,
+                detail="Cuenta bloqueada por superar el límite de intentos fallidos. Contacte al administrador."
+            )
+        else:
+            db.execute_query(
+                "UPDATE usuarios SET intentos_fallidos = ? WHERE id = ?",
+                (nuevo_intento, user["id"])
+            )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Usuario o contraseña incorrectos. Intento {nuevo_intento} de 5."
+            )
+            
+    # Restablecer intentos fallidos si ingresa correctamente
+    if (user["intentos_fallidos"] or 0) > 0:
+        db.execute_query(
+            "UPDATE usuarios SET intentos_fallidos = 0 WHERE id = ?",
+            (user["id"],)
+        )
         
     # Si la contraseña estaba en texto plano, la encriptamos en la base de datos de inmediato
     if not (user["password"].startswith("$2b$") or user["password"].startswith("$2a$")):
@@ -317,6 +398,7 @@ def login(credentials: UserLogin):
         "username": user["username"],
         "nombre": user["nombre"],
         "rol": user["rol"],
+        "id_sucursal": user["id_sucursal"] or 1,
         "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=8)
     }
     token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -1599,6 +1681,186 @@ get_maestros_endpoint("sucursales", "sucursales")
 get_maestros_endpoint("unidades_medida", "unidades")
 get_maestros_endpoint("colores", "colores")
 get_maestros_endpoint("tallas", "tallas")
+
+# =====================================================================
+# ENDPOINTS ADICIONALES (CONFIGURACIÓN, PRIVACIDAD Y NÓMINA)
+# =====================================================================
+
+# 1. Configuración General
+@app.get("/configuracion", tags=["Configuración"])
+def obtener_configuracion(current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        config = db.fetch_one("SELECT * FROM configuracion WHERE id = 1")
+        if not config:
+            raise HTTPException(status_code=404, detail="Configuración no encontrada.")
+        return config
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.put("/configuracion", tags=["Configuración"])
+def actualizar_configuracion(data: ConfiguracionUpdate, current_user: dict = Depends(require_admin)):
+    try:
+        query = """
+            UPDATE configuracion SET
+                nit = ?, razon_social = ?, nombre_comercial = ?, 
+                iva_defecto = ?, uvt_vigente = ?, impuesto_bolsa = ?, 
+                ciudad = ?, direccion = ?, telefono = ?
+            WHERE id = 1
+        """
+        params = (
+            data.nit.upper(), data.razon_social.upper(), 
+            data.nombre_comercial.upper() if data.nombre_comercial else None,
+            data.iva_defecto, data.uvt_vigente, data.impuesto_bolsa,
+            data.ciudad.upper() if data.ciudad else 'BOGOTA',
+            data.direccion.upper() if data.direccion else None,
+            data.telefono
+        )
+        db.execute_query(query, params)
+        return {"success": True, "message": "Configuración actualizada correctamente."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# 2. Privacidad (Habeas Data)
+@app.patch("/clientes/{id}/tratamiento_datos", tags=["Clientes"])
+def actualizar_tratamiento_datos(id: int, data: ClienteTratamientoDatosUpdate, current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        db.execute_query(
+            "UPDATE clientes SET aceptacion_tratamiento_datos = ? WHERE id = ?",
+            (int(data.aceptacion_tratamiento_datos), id)
+        )
+        return {"success": True, "message": "Estado de tratamiento de datos actualizado."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/clientes/{id}/anonimizar", tags=["Clientes"])
+def anonimizar_cliente(id: int, current_user: dict = Depends(require_admin)):
+    if id == 1:
+        raise HTTPException(status_code=400, detail="No se puede anonimizar al Consumidor Final.")
+    try:
+        query = """
+            UPDATE clientes SET
+                nit = 'ANONIMO_' || id,
+                nombre = 'CLIENTE ANONIMIZADO LEGAL',
+                telefono = '0000000',
+                email = 'anonimo@jfstore.com',
+                direccion = 'ANONIMO',
+                ciudad = 'ANONIMO',
+                aceptacion_tratamiento_datos = 0,
+                activo = 0
+            WHERE id = ?
+        """
+        db.execute_query(query, (id,))
+        return {"success": True, "message": "Cliente anonimizado legalmente conforme a la Ley 1581."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# 3. Nómina: Empleados
+@app.get("/empleados", tags=["Nómina"])
+def obtener_empleados(current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        raw = payroll_logic.obtener_empleados()
+        formatted = []
+        for r in raw:
+            formatted.append({
+                "id": r[0],
+                "tipo_documento": r[1],
+                "documento": r[2],
+                "nombre_completo": r[3],
+                "telefono": r[4] or "",
+                "email": r[5] or "",
+                "direccion": r[6] or "",
+                "banco_nombre": r[7] or "",
+                "banco_tipo_cuenta": r[8] or "AHORROS",
+                "banco_numero_cuenta": r[9] or "",
+                "salario_base": float(r[10]),
+                "tipo_contrato": r[11],
+                "fecha_ingreso": str(r[12]),
+                "fecha_retiro": str(r[13]) if r[13] else "",
+                "riesgo_arl": r[14],
+                "activo": bool(r[15])
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/empleados", tags=["Nómina"])
+def crear_empleado(data: EmpleadoCreate, current_user: dict = Depends(require_admin)):
+    success, msg = payroll_logic.registrar_empleado(
+        data.tipo_documento, data.documento, data.nombre_completo,
+        data.telefono, data.email, data.direccion,
+        data.banco_nombre, data.banco_tipo_cuenta, data.banco_numero_cuenta,
+        data.salario_base, data.tipo_contrato, data.fecha_ingreso,
+        data.riesgo_arl, data.activo
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.put("/empleados/{id}", tags=["Nómina"])
+def actualizar_empleado(id: int, data: EmpleadoCreate, current_user: dict = Depends(require_admin)):
+    success, msg = payroll_logic.actualizar_empleado(
+        id, data.tipo_documento, data.documento, data.nombre_completo,
+        data.telefono, data.email, data.direccion,
+        data.banco_nombre, data.banco_tipo_cuenta, data.banco_numero_cuenta,
+        data.salario_base, data.tipo_contrato, data.fecha_ingreso,
+        None, data.riesgo_arl, data.activo
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+# 4. Nómina: Períodos y Liquidación
+@app.get("/nominas", tags=["Nómina"])
+def obtener_nominas(current_user: dict = Depends(get_current_user_from_token)):
+    try:
+        raw = payroll_logic.obtener_nominas()
+        formatted = []
+        for r in raw:
+            formatted.append({
+                "id": r[0],
+                "mes": r[1],
+                "anio": r[2],
+                "fecha_liquidacion": str(r[3]),
+                "estado": r[4],
+                "total_devengados": float(r[5] or 0.0),
+                "total_deducciones": float(r[6] or 0.0),
+                "total_neto": float(r[7] or 0.0)
+            })
+        return formatted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/nominas", tags=["Nómina"])
+def generar_periodo_nomina(data: NominaGenerar, current_user: dict = Depends(require_admin)):
+    success_or_id, msg_or_id = payroll_logic.generar_periodo_nomina(data.mes, data.anio)
+    if not success_or_id:
+        raise HTTPException(status_code=400, detail=msg_or_id)
+    return {"success": True, "id_nomina": msg_or_id}
+
+@app.get("/nominas/{id}", tags=["Nómina"])
+def obtener_detalle_nomina(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    cabecera, detalles = payroll_logic.obtener_detalle_nomina_periodo(id)
+    if not cabecera:
+        raise HTTPException(status_code=404, detail="Nómina no encontrada.")
+    return {"cabecera": cabecera, "detalles": detalles}
+
+@app.put("/nominas/detalle/{id_detalle}", tags=["Nómina"])
+def actualizar_linea_nomina(id_detalle: int, data: NominaLineaUpdate, current_user: dict = Depends(require_admin)):
+    success, msg = payroll_logic.actualizar_linea_nomina(
+        id_detalle, data.dias_trabajados, data.horas_extras,
+        data.otros_devengados, data.otras_deducciones
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.post("/nominas/{id}/liquidar", tags=["Nómina"])
+def liquidar_y_contabilizar_nomina(id: int, current_user: dict = Depends(require_admin)):
+    success, msg = payroll_logic.liquidar_y_contabilizar_nomina(id, id_usuario=current_user["id"])
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
 
 # Servir archivos estáticos del frontend en la raíz
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

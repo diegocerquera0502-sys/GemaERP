@@ -88,6 +88,14 @@
                     <i class="fa-solid fa-tags"></i>
                     <span>Características</span>
                 </a>
+                <a href="#" class="nav-item" data-tab="nomina">
+                    <i class="fa-solid fa-people-group"></i>
+                    <span>Nómina & Empleados</span>
+                </a>
+                <a href="#" class="nav-item" data-tab="configuracion">
+                    <i class="fa-solid fa-gears"></i>
+                    <span>Configuración</span>
+                </a>
             </nav>
 
             <div class="sidebar-footer">
@@ -856,6 +864,150 @@
                     </div>
                 </section>
 
+                <!-- PESTAÑA: NÓMINA & EMPLEADOS -->
+                <section id="tab-nomina" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Gestión de Nómina y Personal</h2>
+                    </div>
+                    
+                    <div class="nomina-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                        <button class="filter-btn active" id="btn-show-nomina-periodos">Períodos de Nómina</button>
+                        <button class="filter-btn" id="btn-show-nomina-empleados">Lista de Empleados</button>
+                    </div>
+
+                    <!-- Vista 1: Períodos de Nómina -->
+                    <div id="view-nomina-periodos" class="nomina-view-pane active">
+                        <div class="table-container-header" style="background: var(--bg-surface); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+                            <div style="display: flex; gap: 15px; align-items: center; flex-wrap: wrap;">
+                                <div>
+                                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">Mes</label>
+                                    <select id="nomina-mes" class="app-input" style="width: 150px;">
+                                        <option value="1">Enero</option>
+                                        <option value="2">Febrero</option>
+                                        <option value="3">Marzo</option>
+                                        <option value="4">Abril</option>
+                                        <option value="5">Mayo</option>
+                                        <option value="6">Junio</option>
+                                        <option value="7">Julio</option>
+                                        <option value="8">Agosto</option>
+                                        <option value="9">Septiembre</option>
+                                        <option value="10">Octubre</option>
+                                        <option value="11">Noviembre</option>
+                                        <option value="12">Diciembre</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;">Año</label>
+                                    <input type="number" id="nomina-anio" class="app-input" value="2026" style="width: 100px;">
+                                </div>
+                                <button class="action-btn-primary" id="btn-generate-nomina" style="margin-top: 15px;">
+                                    <i class="fa-solid fa-calculator"></i> Generar Nómina
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Período</th>
+                                        <th>Fecha Liq.</th>
+                                        <th>Devengados</th>
+                                        <th>Deducciones</th>
+                                        <th>Neto a Pagar</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="nomina-periodos-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Vista 2: Empleados -->
+                    <div id="view-nomina-empleados" class="nomina-view-pane" style="display: none;">
+                        <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+                            <button class="action-btn-primary" id="btn-add-empleado">
+                                <i class="fa-solid fa-user-plus"></i> Registrar Empleado
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Identificación</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Salario Base</th>
+                                        <th>Contrato</th>
+                                        <th>ARL</th>
+                                        <th>Banco & Cuenta</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="nomina-empleados-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PESTAÑA: CONFIGURACIÓN GENERAL -->
+                <section id="tab-configuracion" class="tab-pane">
+                    <div class="table-container-header">
+                        <h2>Configuración General de la Empresa</h2>
+                    </div>
+
+                    <div style="max-width: 700px; background: var(--bg-surface); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 20px;">
+                        <form id="form-configuracion" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                            <div class="form-group col-span-2">
+                                <label>Razón Social</label>
+                                <input type="text" id="config-razon-social" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nombre Comercial</label>
+                                <input type="text" id="config-nombre-comercial">
+                            </div>
+                            <div class="form-group">
+                                <label>NIT</label>
+                                <input type="text" id="config-nit" required>
+                            </div>
+                            <div class="form-group">
+                                <label>IVA Predeterminado (%)</label>
+                                <input type="number" step="0.01" id="config-iva" required>
+                            </div>
+                            <div class="form-group">
+                                <label>UVT Vigente (COP)</label>
+                                <input type="number" step="0.01" id="config-uvt" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Impuesto Nacional Bolsas (COP)</label>
+                                <input type="number" step="0.01" id="config-impuesto-bolsa" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Ciudad</label>
+                                <input type="text" id="config-ciudad" required>
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label>Dirección de la Sede Principal</label>
+                                <input type="text" id="config-direccion">
+                            </div>
+                            <div class="form-group col-span-2">
+                                <label>Teléfono de Contacto</label>
+                                <input type="text" id="config-telefono">
+                            </div>
+                            <div style="grid-column: span 2; display: flex; justify-content: flex-end; margin-top: 15px;">
+                                <button type="submit" class="action-btn-primary">
+                                    <i class="fa-solid fa-save"></i> Guardar Configuración
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
             </div>
         </main>
     </div>
@@ -1268,9 +1420,14 @@
                         <label for="customer-city">Ciudad:</label>
                         <input type="text" id="customer-city" value="BOGOTA">
                     </div>
+                    <div class="form-group col-span-2" style="display: flex; align-items: center; gap: 10px; margin-top: 10px;">
+                        <input type="checkbox" id="customer-habeas-data" style="width: auto; margin: 0;">
+                        <label for="customer-habeas-data" style="margin: 0; font-size: 13px; cursor: pointer;">Acepto el tratamiento de datos personales (Ley 1581 Habeas Data)</label>
+                    </div>
                 </div>
-                <div class="modal-footer">
+                <div class="modal-footer" style="display: flex; gap: 10px; align-items: center; width: 100%;">
                     <button type="button" class="btn-cancel" id="btn-cancel-customer">Cancelar</button>
+                    <button type="button" id="btn-anonymize-customer" style="background: #e11d48; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; display: none; margin-right: auto;"><i class="fa-solid fa-user-slash"></i> Anonimizar Cliente</button>
                     <button type="submit" class="btn-submit">Guardar Cliente</button>
                 </div>
             </form>
@@ -2009,6 +2166,182 @@
                     <i class="fa-solid fa-floppy-disk" style="margin-right: 8px;"></i> Guardar y Continuar
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR/EDITAR EMPLEADO -->
+    <div class="modal-overlay" id="modal-add-empleado-overlay">
+        <div class="modal-box" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2 id="modal-empleado-title">Registrar Nuevo Empleado</h2>
+                <button class="close-modal-btn" id="btn-close-empleado-modal">&times;</button>
+            </div>
+            <form id="form-add-empleado">
+                <input type="hidden" id="empleado-id">
+                <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Tipo Documento</label>
+                        <select id="empleado-tipo-doc">
+                            <option value="CC">Cédula de Ciudadanía</option>
+                            <option value="CE">Cédula de Extranjería</option>
+                            <option value="PEP">Permiso Especial de Permanencia</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Documento</label>
+                        <input type="text" id="empleado-documento" required>
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label>Nombre Completo</label>
+                        <input type="text" id="empleado-nombre" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Teléfono</label>
+                        <input type="text" id="empleado-telefono">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="empleado-email">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label>Dirección</label>
+                        <input type="text" id="empleado-direccion">
+                    </div>
+                    <div class="form-group">
+                        <label>Banco</label>
+                        <input type="text" id="empleado-banco-nombre" placeholder="Ej: BANCOLOMBIA">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo Cuenta</label>
+                        <select id="empleado-banco-tipo">
+                            <option value="AHORROS">Ahorros</option>
+                            <option value="CORRIENTE">Corriente</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Número Cuenta</label>
+                        <input type="text" id="empleado-banco-numero">
+                    </div>
+                    <div class="form-group">
+                        <label>Salario Base (Mensual)</label>
+                        <input type="number" step="0.01" id="empleado-salario" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo Contrato</label>
+                        <select id="empleado-contrato">
+                            <option value="TERMINO INDEFINIDO">Término Indefinido</option>
+                            <option value="TERMINO FIJO">Término Fijo</option>
+                            <option value="PRESTACION SERVICIOS">Prestación de Servicios</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Clase Riesgo ARL</label>
+                        <select id="empleado-arl">
+                            <option value="CLASE I">Clase I (0.522%)</option>
+                            <option value="CLASE II">Clase II (1.044%)</option>
+                            <option value="CLASE III">Clase III (2.436%)</option>
+                            <option value="CLASE IV">Clase IV (4.350%)</option>
+                            <option value="CLASE V">Clase V (6.960%)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha de Ingreso</label>
+                        <input type="date" id="empleado-fecha-ingreso" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Estado</label>
+                        <select id="empleado-activo">
+                            <option value="1">Activo</option>
+                            <option value="0">Retirado / Inactivo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer" style="margin-top: 15px;">
+                    <button type="button" class="btn-cancel" id="btn-cancel-empleado">Cancelar</button>
+                    <button type="submit" class="btn-submit">Guardar Empleado</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DETALLE Y LIQUIDACIÓN DE NÓMINA -->
+    <div class="modal-overlay" id="modal-view-nomina-overlay">
+        <div class="modal-box" style="max-width: 95%; width: 1200px;">
+            <div class="modal-header">
+                <h2>Liquidación Mensual de Nómina: <span id="view-nomina-periodo-label" style="color: var(--primary);"></span></h2>
+                <button class="close-modal-btn" id="btn-close-view-nomina-modal">&times;</button>
+            </div>
+            <div style="background: var(--bg-surface); padding: 15px; border-radius: 8px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-color);">
+                <div style="display: flex; gap: 20px;">
+                    <div><span style="font-size: 12px; color: var(--text-muted);">Total Devengados:</span> <strong id="lbl-nomina-tot-dev" style="display:block; font-size:16px;">$0.00</strong></div>
+                    <div><span style="font-size: 12px; color: var(--text-muted);">Total Deducciones:</span> <strong id="lbl-nomina-tot-ded" style="display:block; font-size:16px;">$0.00</strong></div>
+                    <div><span style="font-size: 12px; color: var(--text-muted);">Total Neto a Pagar:</span> <strong id="lbl-nomina-tot-neto" style="display:block; font-size:16px; color: #10b981;">$0.00</strong></div>
+                    <div><span style="font-size: 12px; color: var(--text-muted);">Estado:</span> <span id="lbl-nomina-estado" class="status-badge status-pendiente" style="display:block; margin-top:2px;">BORRADOR</span></div>
+                </div>
+                <button class="action-btn-primary" id="btn-liquidar-nomina-confirm" style="background: #10b981;">
+                    <i class="fa-solid fa-lock"></i> Cerrar y Contabilizar Nómina
+                </button>
+            </div>
+            <div class="table-wrapper" style="max-height: 400px; overflow-y: auto;">
+                <table class="app-table" style="font-size: 12px;">
+                    <thead>
+                        <tr>
+                            <th>Empleado</th>
+                            <th>Días Trabajados</th>
+                            <th>Básico Dev.</th>
+                            <th>Aux. Transp</th>
+                            <th>Extras / Otros</th>
+                            <th>Total Dev.</th>
+                            <th>Salud (4%)</th>
+                            <th>Pensión (4%)</th>
+                            <th>FSP / Otros</th>
+                            <th>Total Ded.</th>
+                            <th>Neto a Pagar</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="nomina-detalles-table-body">
+                        <!-- Cargado dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EDITAR LÍNEA DE NÓMINA -->
+    <div class="modal-overlay" id="modal-edit-nomina-linea-overlay">
+        <div class="modal-box" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>Editar Detalles de Pago</h2>
+                <button class="close-modal-btn" id="btn-close-edit-linea-modal">&times;</button>
+            </div>
+            <form id="form-edit-nomina-linea">
+                <input type="hidden" id="edit-linea-id">
+                <div class="form-group">
+                    <label class="app-label">Empleado</label>
+                    <input type="text" id="edit-linea-nombre" class="app-input" disabled>
+                </div>
+                <div class="form-group">
+                    <label class="app-label">Días Trabajados (0 - 30)</label>
+                    <input type="number" id="edit-linea-dias" class="app-input" min="0" max="30" required>
+                </div>
+                <div class="form-group">
+                    <label class="app-label">Horas Extras / Recargos ($)</label>
+                    <input type="number" step="0.01" id="edit-linea-extras" class="app-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="app-label">Otros Devengados (Bonificaciones, etc) ($)</label>
+                    <input type="number" step="0.01" id="edit-linea-otros-dev" class="app-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="app-label">Otras Deducciones (Préstamos, etc) ($)</label>
+                    <input type="number" step="0.01" id="edit-linea-otras-ded" class="app-input" required>
+                </div>
+                <div class="modal-footer" style="margin-top: 15px;">
+                    <button type="button" class="btn-cancel" id="btn-cancel-edit-linea">Cancelar</button>
+                    <button type="submit" class="btn-submit">Actualizar Valores</button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     nombre TEXT NOT NULL,
     rol TEXT DEFAULT 'OPERADOR', -- ADMIN, OPERADOR, AUDITOR
     activo BOOLEAN DEFAULT 1,
+    intentos_fallidos INTEGER DEFAULT 0,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     fecha_cambio_clave TIMESTAMP
 );

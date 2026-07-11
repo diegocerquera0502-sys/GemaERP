@@ -365,6 +365,10 @@ function setupNavigation() {
                 loadPurchases();
             } else if (targetTab === 'usuarios') {
                 loadUsers();
+            } else if (targetTab === 'nomina') {
+                loadNominaTab();
+            } else if (targetTab === 'configuracion') {
+                loadConfiguracionTab();
             }
         });
     });
@@ -873,7 +877,7 @@ function renderCustomersTable(customers) {
             </button>
         `;
         const editButton = c.id === 1 ? '' : `
-            <button class="action-btn-primary" onclick="editarCliente(${c.id}, '${c.nit}', '${c.nombre}', '${c.telefono}', '${c.email}', '${c.ciudad}', '${c.direccion}')" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+            <button class="action-btn-primary" onclick="editarCliente(${c.id}, '${c.nit}', '${c.nombre}', '${c.telefono}', '${c.email}', '${c.ciudad}', '${c.direccion}', ${c.aceptacion_tratamiento_datos || 0})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
                 <i class="fa-solid fa-pen"></i>
             </button>
         `;
@@ -1411,6 +1415,7 @@ function setupEventListeners() {
     document.getElementById('form-add-customer').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('customer-id').value;
+    const consent = document.getElementById('customer-habeas-data').checked;
     const body = {
         nit: document.getElementById('customer-nit').value,
         nombre: document.getElementById('customer-name').value,
@@ -1432,6 +1437,19 @@ function setupEventListeners() {
             body: JSON.stringify(body)
         });
         if (response.ok) {
+            // Guardar Habeas Data
+            const customersRes = await apiFetch('/clientes');
+            if (customersRes.ok) {
+                const list = await customersRes.json();
+                const matched = list.find(c => c.nit.toUpperCase() === body.nit.toUpperCase());
+                if (matched) {
+                    await apiFetch(`/clientes/${matched.id}/tratamiento_datos`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ aceptacion_tratamiento_datos: consent })
+                    });
+                }
+            }
             alert(id ? 'Cliente actualizado.' : 'Cliente registrado.');
             closeCustomerModal();
             loadCustomers();
@@ -3343,6 +3361,10 @@ navItemsAppJS.forEach(item => {
             loadTrasladosTab();
         } else if (tabId === 'caracteristicas') {
             loadCaracteristicas();
+        } else if (tabId === 'nomina') {
+            loadNominaTab();
+        } else if (tabId === 'configuracion') {
+            loadConfiguracionTab();
         }
     });
 });
@@ -3371,17 +3393,27 @@ window.desactivarCliente = async (id, isActive) => {
     }
 };
 
-window.editarCliente = (id, nit, nombre, telefono, email, ciudad, direccion) => {
+window.editarCliente = (id, nit, nombre, telefono, email, ciudad, direccion, aceptacion) => {
     document.getElementById('customer-id').value = id;
     document.getElementById('customer-nit').value = nit;
     document.getElementById('customer-name').value = nombre;
-    document.getElementById('customer-phone').value = telefono;
-    document.getElementById('customer-email').value = email;
-    document.getElementById('customer-city').value = ciudad;
-    document.getElementById('customer-address').value = direccion;
-    document.getElementById('modal-customer-title').textContent = 'Ver Cliente (Edición Backend en Próx Iteración)';
+    document.getElementById('customer-phone').value = telefono === 'null' || !telefono ? '' : telefono;
+    document.getElementById('customer-email').value = email === 'null' || !email ? '' : email;
+    document.getElementById('customer-city').value = ciudad === 'null' || !ciudad ? 'BOGOTA' : ciudad;
+    document.getElementById('customer-address').value = direccion === 'null' || !direccion ? '' : direccion;
+    document.getElementById('customer-habeas-data').checked = !!aceptacion;
+
+    const userObj = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
+    if (userObj.rol === 'ADMIN' && id !== 1) {
+        document.getElementById('btn-anonymize-customer').style.display = 'block';
+    } else {
+        document.getElementById('btn-anonymize-customer').style.display = 'none';
+    }
+
+    document.getElementById('modal-customer-title').textContent = 'Editar Cliente';
     document.getElementById('modal-add-customer-overlay').classList.add('active');
 };
+
 
 window.desactivarProveedor = async (id, isActive) => {
     const newState = !isActive;
@@ -4672,3 +4704,417 @@ function populateDropdowns() {
         });
     }
 }
+
+
+// =====================================================================
+// MODULO: CONFIGURACIÓN DE EMPRESA
+// =====================================================================
+async function loadConfiguracionTab() {
+    try {
+        const response = await apiFetch('/configuracion');
+        if (response.ok) {
+            const data = await response.json();
+            document.getElementById('config-razon-social').value = data.razon_social || '';
+            document.getElementById('config-nombre-comercial').value = data.nombre_comercial || '';
+            document.getElementById('config-nit').value = data.nit || '';
+            document.getElementById('config-iva').value = data.iva_defecto || 19.00;
+            document.getElementById('config-uvt').value = data.uvt_vigente || 50000.00;
+            document.getElementById('config-impuesto-bolsa').value = data.impuesto_bolsa || 100.00;
+            document.getElementById('config-ciudad').value = data.ciudad || 'BOGOTA';
+            document.getElementById('config-direccion').value = data.direccion || '';
+            document.getElementById('config-telefono').value = data.telefono || '';
+        }
+    } catch (e) {
+        console.error("Error al cargar configuración", e);
+    }
+}
+
+document.getElementById('form-configuracion')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = {
+        nit: document.getElementById('config-nit').value,
+        razon_social: document.getElementById('config-razon-social').value,
+        nombre_comercial: document.getElementById('config-nombre-comercial').value || null,
+        iva_defecto: parseFloat(document.getElementById('config-iva').value),
+        uvt_vigente: parseFloat(document.getElementById('config-uvt').value),
+        impuesto_bolsa: parseFloat(document.getElementById('config-impuesto-bolsa').value),
+        ciudad: document.getElementById('config-ciudad').value,
+        direccion: document.getElementById('config-direccion').value || null,
+        telefono: document.getElementById('config-telefono').value || null
+    };
+    try {
+        const response = await apiFetch('/configuracion', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (response.ok) {
+            alert('Configuración de empresa actualizada correctamente.');
+        } else {
+            const err = await response.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (err) {
+        alert('Error de red al guardar la configuración.');
+    }
+});
+
+
+// =====================================================================
+// MODULO: NÓMINA & EMPLEADOS
+// =====================================================================
+let currentNominaView = 'periodos'; // 'periodos' o 'empleados'
+let loadedNominaId = null;
+
+// Tab toggles
+document.getElementById('btn-show-nomina-periodos')?.addEventListener('click', () => {
+    switchNominaView('periodos');
+});
+document.getElementById('btn-show-nomina-empleados')?.addEventListener('click', () => {
+    switchNominaView('empleados');
+});
+
+function switchNominaView(view) {
+    currentNominaView = view;
+    document.getElementById('btn-show-nomina-periodos').classList.toggle('active', view === 'periodos');
+    document.getElementById('btn-show-nomina-empleados').classList.toggle('active', view === 'empleados');
+    document.getElementById('view-nomina-periodos').style.display = view === 'periodos' ? 'block' : 'none';
+    document.getElementById('view-nomina-empleados').style.display = view === 'empleados' ? 'block' : 'none';
+    if (view === 'periodos') loadNominaPeriodos();
+    if (view === 'empleados') loadNominaEmpleados();
+}
+
+async function loadNominaTab() {
+    switchNominaView('periodos');
+}
+
+// 1. Empleados
+async function loadNominaEmpleados() {
+    const tbody = document.getElementById('nomina-empleados-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Cargando empleados...</td></tr>';
+    try {
+        const res = await apiFetch('/empleados');
+        if (res.ok) {
+            const data = await res.json();
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">No hay empleados registrados</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(emp => `
+                <tr>
+                    <td><strong>${emp.tipo_documento} ${emp.documento}</strong></td>
+                    <td>${emp.nombre_completo}</td>
+                    <td>$ ${emp.salario_base.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                    <td>${emp.tipo_contrato}</td>
+                    <td>${emp.riesgo_arl}</td>
+                    <td>${emp.banco_nombre || '-'} (${emp.banco_tipo_cuenta} Cta: ${emp.banco_numero_cuenta || '-'})</td>
+                    <td><span class="badge ${emp.activo ? 'badge-active' : 'badge-inactive'}">${emp.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+                    <td>
+                        <button class="action-btn-primary" onclick="editarEmpleado(${emp.id}, '${emp.tipo_documento}', '${emp.documento}', '${emp.nombre_completo}', '${emp.telefono}', '${emp.email}', '${emp.direccion}', '${emp.banco_nombre}', '${emp.banco_tipo_cuenta}', '${emp.banco_numero_cuenta}', ${emp.salario_base}, '${emp.tipo_contrato}', '${emp.fecha_ingreso}', ${emp.activo ? 1 : 0}, '${emp.riesgo_arl}')" title="Editar" style="padding: 4px 8px; font-size:12px; margin:0;">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--primary);">Error de red al cargar empleados</td></tr>';
+    }
+}
+
+// Modal Empleado
+const modalEmpleado = document.getElementById('modal-add-empleado-overlay');
+document.getElementById('btn-add-empleado')?.addEventListener('click', () => {
+    document.getElementById('form-add-empleado').reset();
+    document.getElementById('empleado-id').value = '';
+    document.getElementById('modal-empleado-title').textContent = 'Registrar Nuevo Empleado';
+    modalEmpleado.classList.add('active');
+});
+
+const closeEmpleadoModal = () => {
+    modalEmpleado.classList.remove('active');
+};
+document.getElementById('btn-close-empleado-modal')?.addEventListener('click', closeEmpleadoModal);
+document.getElementById('btn-cancel-empleado')?.addEventListener('click', closeEmpleadoModal);
+
+window.editarEmpleado = (id, tipo_doc, doc, nombre, tel, email, dir, banco, tipo_cta, cta, salario, contrato, fecha, activo, arl) => {
+    document.getElementById('empleado-id').value = id;
+    document.getElementById('empleado-tipo-doc').value = tipo_doc;
+    document.getElementById('empleado-documento').value = doc;
+    document.getElementById('empleado-nombre').value = nombre;
+    document.getElementById('empleado-telefono').value = tel === 'null' ? '' : tel;
+    document.getElementById('empleado-email').value = email === 'null' ? '' : email;
+    document.getElementById('empleado-direccion').value = dir === 'null' ? '' : dir;
+    document.getElementById('empleado-banco-nombre').value = banco === 'null' ? '' : banco;
+    document.getElementById('empleado-banco-tipo').value = tipo_cta;
+    document.getElementById('empleado-banco-numero').value = cta === 'null' ? '' : cta;
+    document.getElementById('empleado-salario').value = salario;
+    document.getElementById('empleado-contrato').value = contrato;
+    document.getElementById('empleado-arl').value = arl;
+    document.getElementById('empleado-fecha-ingreso').value = fecha;
+    document.getElementById('empleado-activo').value = activo;
+    document.getElementById('modal-empleado-title').textContent = 'Editar Empleado';
+    modalEmpleado.classList.add('active');
+};
+
+document.getElementById('form-add-empleado')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('empleado-id').value;
+    const payload = {
+        tipo_documento: document.getElementById('empleado-tipo-doc').value,
+        documento: document.getElementById('empleado-documento').value,
+        nombre_completo: document.getElementById('empleado-nombre').value,
+        telefono: document.getElementById('empleado-telefono').value || "",
+        email: document.getElementById('empleado-email').value || "",
+        direccion: document.getElementById('empleado-direccion').value || "",
+        banco_nombre: document.getElementById('empleado-banco-nombre').value || "",
+        banco_tipo_cuenta: document.getElementById('empleado-banco-tipo').value,
+        banco_numero_cuenta: document.getElementById('empleado-banco-numero').value || "",
+        salario_base: parseFloat(document.getElementById('empleado-salario').value),
+        tipo_contrato: document.getElementById('empleado-contrato').value,
+        fecha_ingreso: document.getElementById('empleado-fecha-ingreso').value,
+        riesgo_arl: document.getElementById('empleado-arl').value,
+        activo: parseInt(document.getElementById('empleado-activo').value)
+    };
+    try {
+        let url = '/empleados';
+        let method = 'POST';
+        if (id) {
+            url = `/empleados/${id}`;
+            method = 'PUT';
+        }
+        const res = await apiFetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            alert(id ? 'Empleado actualizado.' : 'Empleado registrado.');
+            closeEmpleadoModal();
+            loadNominaEmpleados();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (err) {
+        alert('Error de red al guardar empleado.');
+    }
+});
+
+// 2. Períodos de Nómina
+async function loadNominaPeriodos() {
+    const tbody = document.getElementById('nomina-periodos-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Cargando períodos...</td></tr>';
+    try {
+        const res = await apiFetch('/nominas');
+        if (res.ok) {
+            const data = await res.json();
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">No hay nóminas generadas</td></tr>';
+                return;
+            }
+            const mesesStr = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+            tbody.innerHTML = data.map(nom => `
+                <tr>
+                    <td><strong>${mesesStr[nom.mes]} / ${nom.anio}</strong></td>
+                    <td>${nom.fecha_liquidacion}</td>
+                    <td>$ ${nom.total_devengados.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                    <td>$ ${nom.total_deducciones.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                    <td>$ ${nom.total_neto.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                    <td><span class="status-badge ${nom.estado === 'LIQUIDADA' ? 'success' : 'warning'}">${nom.estado}</span></td>
+                    <td>
+                        <button class="action-btn-primary" onclick="verDetalleNomina(${nom.id})" style="padding: 4px 8px; font-size:12px; margin:0;">
+                            <i class="fa-solid fa-eye"></i> Ver Liquidación
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--primary);">Error de red al cargar períodos</td></tr>';
+    }
+}
+
+// Generar Período
+document.getElementById('btn-generate-nomina')?.addEventListener('click', async () => {
+    const mes = parseInt(document.getElementById('nomina-mes').value);
+    const anio = parseInt(document.getElementById('nomina-anio').value);
+    try {
+        const res = await apiFetch('/nominas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mes, anio })
+        });
+        if (res.ok) {
+            alert('Período de nómina generado exitosamente.');
+            loadNominaPeriodos();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error de red al generar el período.');
+    }
+});
+
+// Ver Detalle Liquidación Período
+const modalViewNomina = document.getElementById('modal-view-nomina-overlay');
+document.getElementById('btn-close-view-nomina-modal')?.addEventListener('click', () => {
+    modalViewNomina.classList.remove('active');
+});
+
+window.verDetalleNomina = async (id) => {
+    loadedNominaId = id;
+    const label = document.getElementById('view-nomina-periodo-label');
+    const tbody = document.getElementById('nomina-detalles-table-body');
+    const btnLiquidar = document.getElementById('btn-liquidar-nomina-confirm');
+    
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">Cargando liquidaciones...</td></tr>';
+    modalViewNomina.classList.add('active');
+
+    try {
+        const res = await apiFetch(`/nominas/${id}`);
+        if (res.ok) {
+            const data = await res.json();
+            const cab = data.cabecera;
+            const det = data.detalles;
+            
+            const mesesStr = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+            label.textContent = `${mesesStr[cab.mes]} / ${cab.anio}`;
+            
+            document.getElementById('lbl-nomina-tot-dev').textContent = `$ ${cab.total_devengados.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            document.getElementById('lbl-nomina-tot-ded').textContent = `$ ${cab.total_deducciones.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            document.getElementById('lbl-nomina-tot-neto').textContent = `$ ${cab.total_neto.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            
+            const statusBadge = document.getElementById('lbl-nomina-estado');
+            statusBadge.textContent = cab.estado;
+            statusBadge.className = `status-badge ${cab.estado === 'LIQUIDADA' ? 'success' : 'warning'}`;
+
+            if (cab.estado === 'BORRADOR') {
+                btnLiquidar.style.display = 'block';
+            } else {
+                btnLiquidar.style.display = 'none';
+            }
+
+            tbody.innerHTML = det.map(d => {
+                const extrasYOtros = d.horas_extras_recargos + d.otros_devengados;
+                const fspYOtros = d.deduccion_fsp + d.otras_deducciones;
+                
+                const editBtn = cab.estado === 'BORRADOR' ? `
+                    <button class="action-btn-primary" onclick="editarLineaNomina(${d.id}, '${d.nombre_completo}', ${d.dias_trabajados}, ${d.horas_extras_recargos}, ${d.otros_devengados}, ${d.otras_deducciones})" style="padding: 4px 6px; font-size:11px; margin:0;" title="Ajustar Conceptos">
+                        <i class="fa-solid fa-edit"></i>
+                    </button>
+                ` : '-';
+                
+                return `
+                    <tr>
+                        <td><strong>${d.nombre_completo}</strong><br><small>${d.documento}</small></td>
+                        <td>${d.dias_trabajados} días</td>
+                        <td>$ ${d.salario_devengado.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td>$ ${d.auxilio_transporte.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td>$ ${extrasYOtros.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td><strong>$ ${d.total_devengado.toLocaleString(undefined, {minimumFractionDigits:2})}</strong></td>
+                        <td>$ ${d.deduccion_salud.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td>$ ${d.deduccion_pension.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td>$ ${fspYOtros.toLocaleString(undefined, {minimumFractionDigits:2})}</td>
+                        <td><strong>$ ${d.total_deducido.toLocaleString(undefined, {minimumFractionDigits:2})}</strong></td>
+                        <td><strong style="color: #10b981;">$ ${d.neto_pagar.toLocaleString(undefined, {minimumFractionDigits:2})}</strong></td>
+                        <td>${editBtn}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; color: var(--primary);">Error al cargar detalle de liquidaciones</td></tr>';
+    }
+};
+
+// Editar Línea
+const modalEditLinea = document.getElementById('modal-edit-nomina-linea-overlay');
+document.getElementById('btn-close-edit-linea-modal')?.addEventListener('click', () => {
+    modalEditLinea.classList.remove('active');
+});
+document.getElementById('btn-cancel-edit-linea')?.addEventListener('click', () => {
+    modalEditLinea.classList.remove('active');
+});
+
+window.editarLineaNomina = (id, nombre, dias, extras, otros, deducciones) => {
+    document.getElementById('edit-linea-id').value = id;
+    document.getElementById('edit-linea-nombre').value = nombre;
+    document.getElementById('edit-linea-dias').value = dias;
+    document.getElementById('edit-linea-extras').value = extras;
+    document.getElementById('edit-linea-otros-dev').value = otros;
+    document.getElementById('edit-linea-otras-ded').value = deducciones;
+    modalEditLinea.classList.add('active');
+};
+
+document.getElementById('form-edit-nomina-linea')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('edit-linea-id').value;
+    const payload = {
+        dias_trabajados: parseInt(document.getElementById('edit-linea-dias').value),
+        horas_extras: parseFloat(document.getElementById('edit-linea-extras').value),
+        otros_devengados: parseFloat(document.getElementById('edit-linea-otros-dev').value),
+        otras_deducciones: parseFloat(document.getElementById('edit-linea-otras-ded').value)
+    };
+    try {
+        const res = await apiFetch(`/nominas/detalle/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            alert('Valores actualizados.');
+            modalEditLinea.classList.remove('active');
+            verDetalleNomina(loadedNominaId);
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error de red al actualizar los valores.');
+    }
+});
+
+// Cerrar y Contabilizar
+document.getElementById('btn-liquidar-nomina-confirm')?.addEventListener('click', async () => {
+    if (!loadedNominaId) return;
+    if (!confirm('¿Estás seguro de liquidar y contabilizar permanentemente este período de nómina? Se generará el asiento contable balanceado diario de causación y provisiones PUC.')) return;
+    try {
+        const res = await apiFetch(`/nominas/${loadedNominaId}/liquidar`, { method: 'POST' });
+        if (res.ok) {
+            alert('Período de nómina liquidado, cerrado y contabilizado correctamente.');
+            verDetalleNomina(loadedNominaId);
+            loadNominaPeriodos();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error de red al liquidar la nómina.');
+    }
+});
+
+// Habeas Data Anonymize customer handler
+document.getElementById('btn-anonymize-customer')?.addEventListener('click', async () => {
+    const id = document.getElementById('customer-id').value;
+    if (!id) return;
+    if (!confirm('¿Estás seguro de que deseas anonimizar de forma irreversible los datos de este cliente conforme a la Ley 1581 (Habeas Data)? Esta acción desactivará la cuenta y no se puede deshacer.')) return;
+    try {
+        const response = await apiFetch(`/clientes/${id}/anonimizar`, { method: 'POST' });
+        if (response.ok) {
+            alert('Cliente anonimizado legalmente.');
+            document.getElementById('modal-add-customer-overlay').classList.remove('active');
+            document.getElementById('form-add-customer').reset();
+            loadCustomers();
+        } else {
+            const err = await response.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error de conexión.');
+    }
+});
+
