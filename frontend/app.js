@@ -734,7 +734,6 @@ function renderInventoryTable() {
         if (lineaFilter && (p.linea||'').toUpperCase() !== lineaFilter) return false;
         
         const st = p.stock_actual || 0;
-        if (stockFilter === '' && st <= 0) return false; // Por defecto solo mostrar items con existencia
         if (stockFilter === 'con_stock' && st <= 0) return false;
         if (stockFilter === 'bajo_stock' && (st <= 0 || st > 3)) return false;
         if (stockFilter === 'sin_stock' && st > 0) return false;
