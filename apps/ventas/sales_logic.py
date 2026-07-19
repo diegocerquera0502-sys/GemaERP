@@ -318,14 +318,20 @@ class SalesLogic:
             bod_row = cursor.fetchone()
             id_bodega_descarga = bod_row['id'] if bod_row else 1
 
+            # Verificar descarga automática de insumos (Backflush)
+            cursor.execute("SELECT COALESCE(descontar_insumos_automatica, 0) FROM configuracion WHERE id = 1")
+            config_row = cursor.fetchone()
+            descontar_insumos_auto = config_row[0] if config_row else 0
+
             # 2. Calcular e ingresar impuestos y acumulados del detalle
             total_bruto = 0.0
             total_iva = 0.0
             total_inc_consumo = 0.0
             
-            for id_p, cant, precio, e1, e2 in items:
-                cant = float(cant)
-                precio = float(precio)
+            for item in items:
+                id_p = item[0]
+                cant = float(item[1])
+                precio = float(item[2])
                 cursor.execute("SELECT porcentaje_iva, porcentaje_inc FROM productos WHERE id = ?", (id_p,))
                 prod = cursor.fetchone()
                 p_iva = prod['porcentaje_iva'] if prod else 0.0
@@ -410,9 +416,14 @@ class SalesLogic:
             id_venta = cursor.lastrowid
 
             # 7. Procesar Detalles, Descarga de Stock y Kardex
-            for id_p, cant, precio, e1, e2 in items:
-                cant = float(cant)
-                precio = float(precio)
+            for item in items:
+                id_p = item[0]
+                cant = float(item[1])
+                precio = float(item[2])
+                e1 = item[3]
+                e2 = item[4]
+                notas_item = item[5] if len(item) > 5 else None
+                
                 cursor.execute("SELECT porcentaje_iva, porcentaje_inc, costo_promedio FROM productos WHERE id = ?", (id_p,))
                 p_data = cursor.fetchone()
                 p_iva = p_data['porcentaje_iva']
@@ -425,9 +436,9 @@ class SalesLogic:
 
                 # Detalle
                 cursor.execute("""
-                    INSERT INTO ventas_detalle (id_venta, id_producto, ext_1, ext_2, cantidad, precio_venta_unitario, porcentaje_iva, valor_iva, total_linea)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (id_venta, id_p, e1, e2, cant, precio, p_iva, v_iva, t_linea))
+                    INSERT INTO ventas_detalle (id_venta, id_producto, ext_1, ext_2, cantidad, precio_venta_unitario, porcentaje_iva, valor_iva, total_linea, notas)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (id_venta, id_p, e1, e2, cant, precio, p_iva, v_iva, t_linea, notas_item))
 
                 # Descargar stock
                 cursor.execute("""
@@ -442,6 +453,38 @@ class SalesLogic:
                     INSERT INTO kardex (id_producto, id_bodega, tipo_movimiento, cantidad, costo_unitario, documento_referencia, observaciones)
                     VALUES (?, ?, 'SALIDA', ?, ?, ?, ?)
                 """, (id_p, id_bodega_descarga, cant, costo_u, f"{prefijo}-{consecutivo}", f"Venta POS Factura: {prefijo}-{consecutivo}"))
+
+                # Descarga automática de insumos (Backflush) si está activa y tiene fórmula
+                if descontar_insumos_auto == 1:
+                    cursor.execute("SELECT id FROM formulas WHERE id_producto_terminado = ? AND activo = 1 LIMIT 1", (id_p,))
+                    formula_row = cursor.fetchone()
+                    if formula_row:
+                        id_formula = formula_row['id']
+                        cursor.execute("SELECT id_insumo, cantidad_teorica FROM formulas_detalle WHERE id_formula = ?", (id_formula,))
+                        insumos_receta = cursor.fetchall()
+                        for ins in insumos_receta:
+                            id_insumo = ins['id_insumo']
+                            cant_teorica = float(ins['cantidad_teorica'])
+                            cant_insumo_total = cant * cant_teorica
+                            
+                            # Obtener costo del insumo
+                            cursor.execute("SELECT costo_promedio FROM productos WHERE id = ?", (id_insumo,))
+                            costo_insumo_row = cursor.fetchone()
+                            costo_insumo = float(costo_insumo_row['costo_promedio'] or 0.00) if (costo_insumo_row and 'costo_promedio' in costo_insumo_row.keys()) else 0.00
+                            
+                            # Descontar del inventario de insumos
+                            cursor.execute("""
+                                INSERT INTO existencias (id_producto, id_bodega, cantidad)
+                                VALUES (?, ?, ?)
+                                ON CONFLICT(id_producto, id_bodega) DO UPDATE SET
+                                cantidad = cantidad - ?
+                            """, (id_insumo, id_bodega_descarga, -cant_insumo_total, cant_insumo_total))
+                            
+                            # Insertar movimiento en Kardex para el insumo
+                            cursor.execute("""
+                                INSERT INTO kardex (id_producto, id_bodega, tipo_movimiento, cantidad, costo_unitario, documento_referencia, observaciones)
+                                VALUES (?, ?, 'SALIDA', ?, ?, ?, ?)
+                            """, (id_insumo, id_bodega_descarga, cant_insumo_total, costo_insumo, f"{prefijo}-{consecutivo}", f"Consumo Auto-BOM Venta: {prefijo}-{consecutivo}"))
 
             # 8. Registro de Auditoría
             cursor.execute("""

@@ -807,7 +807,8 @@ CREATE TABLE IF NOT EXISTS configuracion (
     impuesto_bolsa DECIMAL(5,2) DEFAULT 100.00,
     ciudad TEXT DEFAULT 'BOGOTA',
     direccion TEXT,
-    telefono TEXT
+    telefono TEXT,
+    descontar_insumos_automatica INTEGER DEFAULT 0
 );
 
 INSERT OR IGNORE INTO configuracion (id, nit, razon_social, iva_defecto, uvt_vigente, impuesto_bolsa, ciudad)
@@ -896,5 +897,17 @@ CREATE TABLE IF NOT EXISTS pedidos_mesas_detalle (
 );
 
 CREATE INDEX IF NOT EXISTS idx_pedidos_mesas_estado ON pedidos_mesas(estado);
+
+-- 35. Modificadores y adiciones de productos
+CREATE TABLE IF NOT EXISTS producto_modificadores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    producto_id INTEGER NOT NULL,
+    nombre TEXT NOT NULL,
+    precio_adicional DECIMAL(18,2) DEFAULT 0.00,
+    tipo TEXT CHECK(tipo IN ('ADICION', 'REMOCION')) DEFAULT 'ADICION',
+    FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_modificadores_producto ON producto_modificadores(producto_id);
 
 

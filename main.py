@@ -49,6 +49,26 @@ if not os.path.exists(db_dir):
 db = DatabaseManager(db_path)
 db.initialize_schema(schema_path)
 
+# Migrar base de datos si ya existe para añadir campos requeridos
+try:
+    conn = db.connect()
+    cursor = conn.cursor()
+    # Hilo seguro en SQLite para alter tables
+    cursor.execute("ALTER TABLE configuracion ADD COLUMN descontar_insumos_automatica INTEGER DEFAULT 0;")
+    conn.commit()
+    conn.close()
+except Exception:
+    pass
+
+try:
+    conn = db.connect()
+    cursor = conn.cursor()
+    cursor.execute("ALTER TABLE ventas_detalle ADD COLUMN notas TEXT;")
+    conn.commit()
+    conn.close()
+except Exception:
+    pass
+
 # Instanciar Lógica de Negocio
 inv_logic = InventoryLogic(db)
 adj_logic = InventoryAdjustmentLogic(db)
@@ -189,6 +209,7 @@ class ConfiguracionUpdate(BaseModel):
     ciudad: Optional[str] = 'BOGOTA'
     direccion: Optional[str] = None
     telefono: Optional[str] = None
+    descontar_insumos_automatica: Optional[int] = 0
 
 class ClienteTratamientoDatosUpdate(BaseModel):
     aceptacion_tratamiento_datos: bool
@@ -298,6 +319,7 @@ class SaleItem(BaseModel):
     id_bodega: Optional[int] = 1
     color: Optional[str] = None
     talla: Optional[str] = None
+    notas: Optional[str] = None
 
 class SaleCreate(BaseModel):
     id_cliente: int = 1
@@ -309,6 +331,11 @@ class SaleCreate(BaseModel):
     items: List[SaleItem]
     observaciones: Optional[str] = None
     id_pedido_mesa: Optional[int] = None
+
+class ProductoModificadorCreate(BaseModel):
+    nombre: str
+    precio_adicional: float
+    tipo: str = "ADICION" # 'ADICION' or 'REMOCION'
 
 class CustomerCreate(BaseModel):
     nit: str
@@ -865,6 +892,33 @@ def obtener_producto_detalle(id: int):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# --- PRODUCT MODIFIERS ---
+@app.get("/productos/{id}/modificadores", tags=["Inventario"])
+def obtener_modificadores_producto(id: int):
+    try:
+        rows = db.fetch_all("SELECT id, producto_id, nombre, precio_adicional, tipo FROM producto_modificadores WHERE producto_id = ?", (id,))
+        return [dict(r) for r in rows]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/productos/{id}/modificadores", tags=["Inventario"])
+def crear_modificador_producto(id: int, data: ProductoModificadorCreate, current_user: dict = Depends(require_admin)):
+    try:
+        db.execute_query(
+            "INSERT INTO producto_modificadores (producto_id, nombre, precio_adicional, tipo) VALUES (?, ?, ?, ?)",
+            (id, data.nombre.upper(), data.precio_adicional, data.tipo.upper())
+        )
+        return {"success": True, "message": "Modificador registrado exitosamente."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/productos/modificadores/{id_modificador}", tags=["Inventario"])
+def eliminar_modificador_producto(id_modificador: int, current_user: dict = Depends(require_admin)):
+    try:
+        db.execute_query("DELETE FROM producto_modificadores WHERE id = ?", (id_modificador,))
+        return {"success": True, "message": "Modificador eliminado exitosamente."}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # --- VENTAS POS ---
@@ -879,7 +933,7 @@ def registrar_venta(venta: SaleCreate, current_user: dict = Depends(get_current_
         if not turno:
             raise HTTPException(status_code=400, detail="No hay un turno de caja abierto. Debe abrir caja antes de facturar.")
 
-        # 2. Formatear items a tuplas requeridas por sales_logic: (id_p, cant, precio, ext_1, ext_2)
+        # 2. Formatear items a tuplas requeridas por sales_logic: (id_p, cant, precio, ext_1, ext_2, notas)
         items_tuplas = []
         for it in venta.items:
             items_tuplas.append((
@@ -887,7 +941,8 @@ def registrar_venta(venta: SaleCreate, current_user: dict = Depends(get_current_
                 it.cantidad,
                 it.precio_venta_unitario,
                 it.color or "",
-                it.talla or ""
+                it.talla or "",
+                it.notas or ""
             ))
             
         # 3. Determinar método de pago contable real
@@ -1857,7 +1912,8 @@ def actualizar_configuracion(data: ConfiguracionUpdate, current_user: dict = Dep
             UPDATE configuracion SET
                 nit = ?, razon_social = ?, nombre_comercial = ?, 
                 iva_defecto = ?, uvt_vigente = ?, impuesto_bolsa = ?, 
-                ciudad = ?, direccion = ?, telefono = ?
+                ciudad = ?, direccion = ?, telefono = ?,
+                descontar_insumos_automatica = ?
             WHERE id = 1
         """
         params = (
@@ -1866,7 +1922,8 @@ def actualizar_configuracion(data: ConfiguracionUpdate, current_user: dict = Dep
             data.iva_defecto, data.uvt_vigente, data.impuesto_bolsa,
             data.ciudad.upper() if data.ciudad else 'BOGOTA',
             data.direccion.upper() if data.direccion else None,
-            data.telefono
+            data.telefono,
+            data.descontar_insumos_automatica
         )
         db.execute_query(query, params)
         return {"success": True, "message": "Configuración actualizada correctamente."}

@@ -1483,3 +1483,142 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     position: absolute !important;
     right: 0 !important;
 }
+
+/* =====================================================================
+   RESPONSIVIDAD MÓVIL Y ADAPTABILIDAD GENERAL (COMPARTIDO)
+   ===================================================================== */
+
+/* 1. Ocultar tablas densas en móviles y convertirlas a formato de tarjetas */
+@media (max-width: 768px) {
+    .app-table:not(.no-mobile-cards) {
+        display: block !important;
+    }
+    .app-table:not(.no-mobile-cards) thead {
+        display: none !important;
+    }
+    .app-table:not(.no-mobile-cards) tbody {
+        display: block !important;
+    }
+    .app-table:not(.no-mobile-cards) tr {
+        display: block !important;
+        background: var(--bg-surface-hover) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: var(--radius-md) !important;
+        margin-bottom: 12px !important;
+        padding: 12px !important;
+    }
+    .app-table:not(.no-mobile-cards) td {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        text-align: right !important;
+        padding: 6px 0 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    }
+    .app-table:not(.no-mobile-cards) td:last-child {
+        border-bottom: none !important;
+        justify-content: center !important;
+        padding-top: 10px !important;
+    }
+    .app-table:not(.no-mobile-cards) td::before {
+        content: attr(data-label) !important;
+        font-weight: 600 !important;
+        color: var(--text-muted) !important;
+        text-transform: uppercase !important;
+        font-size: 10px !important;
+        text-align: left !important;
+        float: left !important;
+    }
+    
+    /* 2. Colapsar Grillas de Formularios */
+    form, 
+    #form-create-recipe, 
+    #form-configuracion,
+    #form-create-prod-order,
+    #form-add-supplier,
+    #form-add-user {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+    .col-span-2 {
+        grid-column: span 1 !important;
+    }
+
+    /* 3. Limitar modales y agregar scroll */
+    .modal-box {
+        width: 95% !important;
+        max-height: 90vh !important;
+        overflow-y: auto !important;
+        margin: 10px auto !important;
+        transform: none !important;
+        top: 5% !important;
+    }
+
+    /* 4. Desplazamiento Táctil de Sub-pestañas */
+    .pos-secondary-tabs,
+    .inventario-tabs,
+    .maestro-tabs,
+    .configuracion-tabs {
+        display: flex !important;
+        overflow-x: auto !important;
+        white-space: nowrap !important;
+        flex-wrap: nowrap !important;
+        padding-bottom: 8px !important;
+        -webkit-overflow-scrolling: touch !important;
+        gap: 10px !important;
+    }
+    .pos-secondary-tabs .filter-btn,
+    .inventario-tabs .filter-btn,
+    .maestro-tabs .filter-btn,
+    .configuracion-tabs .filter-btn {
+        flex: 0 0 auto !important;
+    }
+
+    /* 5. Aumento de Touch Targets */
+    .action-btn, 
+    .action-btn-primary, 
+    .action-btn-secondary, 
+    .action-btn-danger, 
+    .filter-btn,
+    .nav-item {
+        min-height: 44px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 10px 16px !important;
+    }
+}
+
+/* 6. Formato de tirilla de ticket térmico */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #modal-ticket-overlay, #modal-ticket-overlay * {
+        visibility: visible;
+    }
+    #modal-ticket-overlay {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm !important;
+        background: white !important;
+        color: black !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .ticket-modal {
+        width: 80mm !important;
+        max-width: 80mm !important;
+        margin: 0 !important;
+        padding: 5mm !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+    .ticket-modal .modal-header,
+    .ticket-modal .modal-footer,
+    .ticket-modal button {
+        display: none !important;
+    }
+}

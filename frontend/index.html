@@ -1311,6 +1311,10 @@
                                     <label>Teléfono de Contacto</label>
                                     <input type="text" id="config-telefono">
                                 </div>
+                                <div class="form-group col-span-2" style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="checkbox" id="config-descontar-insumos" style="width: 20px; height: 20px; cursor: pointer;">
+                                    <label for="config-descontar-insumos" style="margin-top: 0; cursor: pointer; font-weight: 600;">Descargar Automáticamente Insumos/Materia Prima en Ventas (Backflush)</label>
+                                </div>
                                 <div style="grid-column: span 2; display: flex; justify-content: flex-end; margin-top: 15px;">
                                     <button type="submit" class="action-btn-primary">
                                         <i class="fa-solid fa-save"></i> Guardar Configuración
@@ -1369,6 +1373,34 @@
                 <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 15px;">Selecciona una mesa con pedido activo para facturar en caja:</p>
                 <div id="pos-active-tables-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto;">
                     <!-- Cargado dinámicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SELECCIONAR MODIFICADORES EN POS -->
+    <div class="modal-overlay" id="modal-pos-modifiers" style="display: none;">
+        <div class="modal-box" style="max-width: 500px; width: 95%;">
+            <div class="modal-header">
+                <h2 id="pos-modifiers-title">Personalizar Item</h2>
+                <button class="close-modal-btn" id="btn-close-pos-modifiers">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div id="pos-modifiers-list" style="display: flex; flex-direction: column; gap: 15px; max-height: 400px; overflow-y: auto; margin-bottom: 20px;">
+                    <!-- Se cargan dinámicamente adiciones y remociones -->
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                    <div>
+                        <span style="font-size: 12px; color: var(--text-muted);">Precio Base:</span>
+                        <span id="pos-modifiers-base-price" style="font-weight: 600; display: block;">$0.00</span>
+                    </div>
+                    <div>
+                        <span style="font-size: 12px; color: var(--text-muted);">Total Item:</span>
+                        <span id="pos-modifiers-total-price" style="font-weight: bold; color: var(--primary); font-size: 18px; display: block;">$0.00</span>
+                    </div>
+                    <button class="action-btn-primary" id="btn-confirm-pos-modifiers" style="padding: 10px 20px;">
+                        <i class="fa-solid fa-cart-plus"></i> Agregar al Carrito
+                    </button>
                 </div>
             </div>
         </div>

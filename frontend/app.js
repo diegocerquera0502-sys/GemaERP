@@ -679,7 +679,7 @@ function renderCatalog(filteredList = null, append = false) {
             </div>
         `;
         
-        card.onclick = () => addToCart(p);
+        card.onclick = () => handlePOSProductClick(p);
         list.appendChild(card);
     });
 }
@@ -1034,6 +1034,160 @@ function populateCustomersDropdown(customers) {
     }
 }
 
+// MODIFICADORES DE PRODUCTO POS
+let activeModifiersProduct = null;
+let activeModifiersList = [];
+
+async function handlePOSProductClick(product) {
+    try {
+        const response = await apiFetch(`/productos/${product.id}/modificadores`);
+        if (response.ok) {
+            const modifiers = await response.json();
+            if (modifiers && modifiers.length > 0) {
+                openModifiersModal(product, modifiers);
+                return;
+            }
+        }
+    } catch (e) {
+        console.error("Error al obtener modificadores", e);
+    }
+    addToCart(product);
+}
+
+function openModifiersModal(product, modifiers) {
+    activeModifiersProduct = product;
+    activeModifiersList = modifiers;
+    
+    document.getElementById('pos-modifiers-title').innerText = `Personalizar ${product.nombre}`;
+    document.getElementById('pos-modifiers-base-price').innerText = `$ ${product.precio_venta.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    document.getElementById('pos-modifiers-total-price').innerText = `$ ${product.precio_venta.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    
+    const container = document.getElementById('pos-modifiers-list');
+    container.innerHTML = '';
+    
+    modifiers.forEach(mod => {
+        const div = document.createElement('div');
+        div.style.display = 'flex';
+        div.style.alignItems = 'center';
+        div.style.justifyContent = 'space-between';
+        div.style.padding = '8px 12px';
+        div.style.background = 'var(--bg-sidebar)';
+        div.style.borderRadius = '6px';
+        div.style.border = '1px solid var(--border-color)';
+        
+        const left = document.createElement('div');
+        left.style.display = 'flex';
+        left.style.alignItems = 'center';
+        left.style.gap = '8px';
+        
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'pos-modifier-checkbox';
+        checkbox.value = mod.id;
+        checkbox.dataset.price = mod.precio_adicional;
+        checkbox.dataset.name = mod.nombre;
+        checkbox.dataset.type = mod.tipo;
+        checkbox.style.width = '18px';
+        checkbox.style.height = '18px';
+        checkbox.style.cursor = 'pointer';
+        checkbox.onchange = updateModifiersTotalPrice;
+        
+        const label = document.createElement('label');
+        label.innerText = mod.nombre;
+        label.style.cursor = 'pointer';
+        label.style.fontWeight = '500';
+        label.style.fontSize = '13px';
+        label.onclick = () => checkbox.click();
+        
+        left.appendChild(checkbox);
+        left.appendChild(label);
+        
+        const right = document.createElement('span');
+        if (mod.tipo === 'ADICION') {
+            right.innerText = mod.precio_adicional > 0 ? `+ $ ${mod.precio_adicional.toLocaleString()}` : 'Gratis';
+            right.style.color = 'var(--primary)';
+        } else {
+            right.innerText = 'Quitar';
+            right.style.color = 'var(--text-muted)';
+        }
+        right.style.fontSize = '12px';
+        right.style.fontWeight = '600';
+        
+        div.appendChild(left);
+        div.appendChild(right);
+        container.appendChild(div);
+    });
+    
+    document.getElementById('modal-pos-modifiers').classList.add('active');
+    document.getElementById('modal-pos-modifiers').style.display = 'flex';
+}
+
+function updateModifiersTotalPrice() {
+    if (!activeModifiersProduct) return;
+    let total = parseFloat(activeModifiersProduct.precio_venta);
+    document.querySelectorAll('.pos-modifier-checkbox:checked').forEach(cb => {
+        const price = parseFloat(cb.dataset.price) || 0;
+        if (cb.dataset.type === 'ADICION') {
+            total += price;
+        }
+    });
+    document.getElementById('pos-modifiers-total-price').innerText = `$ ${total.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+}
+
+// Bind modal controls on load
+document.getElementById('btn-close-pos-modifiers')?.addEventListener('click', () => {
+    document.getElementById('modal-pos-modifiers').classList.remove('active');
+    document.getElementById('modal-pos-modifiers').style.display = 'none';
+    activeModifiersProduct = null;
+    activeModifiersList = [];
+});
+
+document.getElementById('btn-confirm-pos-modifiers')?.addEventListener('click', () => {
+    if (!activeModifiersProduct) return;
+    
+    let extraPrice = 0;
+    let selectedNotes = [];
+    
+    document.querySelectorAll('.pos-modifier-checkbox:checked').forEach(cb => {
+        const price = parseFloat(cb.dataset.price) || 0;
+        if (cb.dataset.type === 'ADICION') {
+            extraPrice += price;
+            selectedNotes.push(`+ ${cb.dataset.name}`);
+        } else {
+            selectedNotes.push(`SIN ${cb.dataset.name}`);
+        }
+    });
+    
+    const finalPrice = parseFloat(activeModifiersProduct.precio_venta) + extraPrice;
+    const notesStr = selectedNotes.join(', ');
+    
+    // Add to cart custom item
+    const existIdx = cart.findIndex(it => it.id === activeModifiersProduct.id && it.notas === notesStr);
+    if (existIdx > -1) {
+        cart[existIdx].qty += 1;
+    } else {
+        cart.push({
+            id: activeModifiersProduct.id,
+            sku: activeModifiersProduct.sku,
+            nombre: activeModifiersProduct.nombre,
+            color: activeModifiersProduct.color,
+            talla: activeModifiersProduct.talla,
+            precio: finalPrice,
+            iva_porc: activeModifiersProduct.porcentaje_iva,
+            qty: 1,
+            notas: notesStr
+        });
+    }
+    
+    renderCart();
+    
+    // Close modal
+    document.getElementById('modal-pos-modifiers').classList.remove('active');
+    document.getElementById('modal-pos-modifiers').style.display = 'none';
+    activeModifiersProduct = null;
+    activeModifiersList = [];
+});
+
 // CARRITO Y VENTA POS
 function addToCart(product) {
     const userStr = localStorage.getItem('gemaerp_user');
@@ -1102,7 +1256,7 @@ function renderCart() {
         itemEl.innerHTML = `
             <div class="cart-item-info">
                 <span class="cart-item-name">${it.nombre}</span>
-                <span class="cart-item-details">Ref/Talla: ${it.color} / T: ${it.talla}</span>
+                <span class="cart-item-details">Ref/Talla: ${it.color || 'N/A'} / T: ${it.talla || 'N/A'}${it.notas ? `<br><span style="color: var(--primary); font-size: 11px; font-weight: 600;">Modif: ${it.notas}</span>` : ''}</span>
                 <span class="cart-item-price">$ ${it.precio.toLocaleString()}</span>
             </div>
             <div class="cart-item-qty">
@@ -1736,7 +1890,8 @@ function setupEventListeners() {
             precio_venta_unitario: it.precio,
             porcentaje_iva: it.iva_porc,
             color: it.color,
-            talla: it.talla
+            talla: it.talla,
+            notas: it.notas || null
         }));
 
         const userObj = JSON.parse(localStorage.getItem('gemaerp_user') || '{}');
@@ -1801,9 +1956,14 @@ function showThermalTicket(salePayload, totalVal) {
         totalBruto += brutoValue;
         totalIva += ivaValue;
         
-        const nameAndSize = `${it.nombre.substring(0, 24)} (T:${it.talla})`;
+        let nameAndSize = `${it.nombre.substring(0, 24)}`;
+        if (it.talla && it.talla !== 'N/A' && it.talla !== '') nameAndSize += ` (T:${it.talla})`;
+        let modifiersLine = "";
+        if (it.notas) {
+            modifiersLine = `    Modif: ${it.notas}\n`;
+        }
         const qtyAndPrice = `  ${it.qty} x $${(it.precio).toLocaleString()} = $${(itemTotal).toLocaleString()}`;
-        const line = `${nameAndSize}\n${qtyAndPrice}\n`;
+        const line = `${nameAndSize}\n${modifiersLine}${qtyAndPrice}\n`;
         itemsLines += line;
     });
 
@@ -4884,6 +5044,7 @@ async function loadConfiguracionTab() {
             document.getElementById('config-ciudad').value = data.ciudad || 'BOGOTA';
             document.getElementById('config-direccion').value = data.direccion || '';
             document.getElementById('config-telefono').value = data.telefono || '';
+            document.getElementById('config-descontar-insumos').checked = data.descontar_insumos_automatica === 1;
         }
     } catch (e) {
         console.error("Error al cargar configuración", e);
@@ -4901,7 +5062,8 @@ document.getElementById('form-configuracion')?.addEventListener('submit', async 
         impuesto_bolsa: parseFloat(document.getElementById('config-impuesto-bolsa').value),
         ciudad: document.getElementById('config-ciudad').value,
         direccion: document.getElementById('config-direccion').value || null,
-        telefono: document.getElementById('config-telefono').value || null
+        telefono: document.getElementById('config-telefono').value || null,
+        descontar_insumos_automatica: document.getElementById('config-descontar-insumos').checked ? 1 : 0
     };
     try {
         const response = await apiFetch('/configuracion', {
@@ -6289,6 +6451,37 @@ function startKDSLivePolling() {
         }
     }, 5000);
 }
+
+// RESPONSIVIDAD DINÁMICA: data-label para tablas en móvil
+function makeTablesResponsive() {
+    document.querySelectorAll('.app-table').forEach(table => {
+        const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+        table.querySelectorAll('tbody tr').forEach(row => {
+            row.querySelectorAll('td').forEach((td, index) => {
+                if (headers[index] && !td.hasAttribute('data-label')) {
+                    td.setAttribute('data-label', headers[index]);
+                }
+            });
+        });
+    });
+}
+
+// Ejecutar cada 1 segundo
+setInterval(makeTablesResponsive, 1000);
+
+// Cerrar sidebar al hacer clic afuera en móviles
+document.addEventListener('click', (e) => {
+    if (window.innerWidth <= 768) {
+        const appContainer = document.querySelector('.app-container');
+        const sidebar = document.querySelector('.sidebar');
+        const toggleBtn = document.getElementById('btn-toggle-sidebar');
+        if (appContainer && !appContainer.classList.contains('collapsed')) {
+            if (sidebar && !sidebar.contains(e.target) && toggleBtn && !toggleBtn.contains(e.target)) {
+                appContainer.classList.add('collapsed');
+            }
+        }
+    }
+});
 
 
 
