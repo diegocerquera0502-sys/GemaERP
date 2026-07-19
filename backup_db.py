@@ -8,8 +8,8 @@ import glob
 
 # Rutas
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_SOURCE = os.path.join(BASE_DIR, "database", "apishoes.db")
-BACKUP_DIR = "C:\\Backups_APIShoes"
+DB_SOURCE = os.path.join(BASE_DIR, "database", "gemaerp.db")
+BACKUP_DIR = "C:\\Backups_GemaERP"
 
 def cleanup_old_backups(days=30):
     """Elimina los backups más antiguos de X días para no llenar el disco"""
@@ -31,9 +31,9 @@ def create_backup():
         
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     temp_db = os.path.join(BACKUP_DIR, "temp_backup.db")
-    final_zip = os.path.join(BACKUP_DIR, f"backup_apishoes_{timestamp}.zip")
+    final_zip = os.path.join(BACKUP_DIR, f"backup_gemaerp_{timestamp}.zip")
     
-    print(f"Iniciando backup seguro de APIShoes...")
+    print(f"Iniciando backup seguro de GemaERP...")
     
     try:
         # 1. Copia segura a un archivo temporal usando sqlite3 API (bloquea y copia consistente)
@@ -53,7 +53,7 @@ def create_backup():
         
         # 2. Comprimir el archivo temporal
         with zipfile.ZipFile(final_zip, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            zipf.write(temp_db, arcname="apishoes.db")
+            zipf.write(temp_db, arcname="gemaerp.db")
         
         print(f"Backup comprimido exitosamente en: {final_zip}")
         

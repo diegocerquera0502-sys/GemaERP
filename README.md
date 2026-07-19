@@ -1,15 +1,15 @@
-﻿# JFStore APIShoes — ERP para Calzado
+# GemaERP — ERP para Calzado
 
 > Sistema ERP simplificado desarrollado con FastAPI (Python) + SQLite + Frontend SPA.
 
 ## Arranque Rapido
 
 ```powershell
-cd C:\Users\LENOVO\Desktop\APIShoes
+cd C:\Users\LENOVO\Desktop\GemaERP
 python main.py
 ```
 
-Accede a: http://127.0.0.1:8000
+Accede a: http://127.0.0.1:8001
 - Usuario: ADMIN | Clave: admin123
 
 ## Flujo de Negocio ERP

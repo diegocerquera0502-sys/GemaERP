@@ -1,1 +1,1 @@
-# Init para el modulo de finanzas de APIShoes
+# Init para el modulo de finanzas de GemaERP

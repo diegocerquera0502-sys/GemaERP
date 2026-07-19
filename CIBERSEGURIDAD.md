@@ -20,7 +20,7 @@ Dada la implicación legal de la protección de datos (especialmente si manejas 
 | Característica (SAP / Siesa) | Estado en JFStore | ¿Qué nos falta legal y técnicamente? |
 | :--- | :---: | :--- |
 | **Cifrado en Tránsito (HTTPS/SSL)** | 🟡 PARCIAL | Operamos en `localhost` (seguro por defecto), pero si lo subes a la nube, los datos viajarían desnudos (HTTP). Falta certificado SSL. |
-| **Cifrado en Reposo (TDE)** | 🔴 NO CUMPLE | El archivo `apishoes.db` es un SQLite plano. Si alguien copia el archivo en una memoria USB, puede leer todos los datos financieros. **Solución:** Implementar `SQLCipher` para cifrar el archivo con AES-256. |
+| **Cifrado en Reposo (TDE)** | 🔴 NO CUMPLE | El archivo `gemaerp.db` es un SQLite plano. Si alguien copia el archivo en una memoria USB, puede leer todos los datos financieros. **Solución:** Implementar `SQLCipher` para cifrar el archivo con AES-256. |
 | **Gestión de Llaves Maestras** | 🔴 NO CUMPLE | La llave `SECRET_KEY` de los tokens JWT está escrita en el código (`main.py`). Debe extraerse a un archivo invisible `.env` inyectado por el sistema operativo (Vault). |
 
 ## 3. Auditoría y Trazabilidad Forense

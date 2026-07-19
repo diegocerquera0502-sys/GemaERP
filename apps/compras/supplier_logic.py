@@ -35,10 +35,23 @@ class SupplierLogic:
         conn = self.db.connect()
         cursor = conn.cursor()
         if activo is None:
-            query = "SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo FROM proveedores"
+            query = """
+                SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, 
+                       porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo,
+                       email, direccion, tipo_persona, digito_verificacion, regimen_fiscal, 
+                       condicion_pago, banco_nombre, banco_tipo_cuenta, banco_numero_cuenta 
+                FROM proveedores
+            """
             cursor.execute(query)
         else:
-            query = "SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo FROM proveedores WHERE activo = ?"
+            query = """
+                SELECT id, nit, razon_social, telefono, ciudad, lead_time_dias, 
+                       porcentaje_retefuente, porcentaje_reteiva, porcentaje_reteica, activo,
+                       email, direccion, tipo_persona, digito_verificacion, regimen_fiscal, 
+                       condicion_pago, banco_nombre, banco_tipo_cuenta, banco_numero_cuenta 
+                FROM proveedores 
+                WHERE activo = ?
+            """
             cursor.execute(query, (1 if activo else 0,))
         results = cursor.fetchall()
         conn.close()

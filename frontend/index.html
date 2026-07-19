@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
-    <title>JFStore - POS & Control de Inventarios</title>
+    <title>Gema ERP - POS & Control de Inventarios</title>
     <link rel="icon" href="data:,">
     <!-- Google Fonts: Inter & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,7 @@
     <!-- FontAwesome para Iconos Premium -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Estilos Premium Personalizados -->
-    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="styles.css?v=10">
     <!-- SheetJS para exportar a Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -23,18 +23,21 @@
         <aside class="sidebar">
             <div class="brand">
                     <div class="brand-logo-custom" style="display: flex; align-items: center; gap: 4px; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 22px; color: #ffffff; letter-spacing: 0.5px; margin-top: 2px;">
-                        <span>JORDAN</span>
-                        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(-15deg); filter: drop-shadow(0 2px 4px rgba(255,255,255,0.15)); margin: 0 2px;">
-                            <!-- Main shoe body -->
-                            <path d="M28 20c-0.5-3.5-3-5.5-6-5.5-1.5 0-2.5-1-3-2.5-0.8-2-2.5-3-5-3-3.5 0-5.5 3-6 6.5-0.2 1.2-1 2-2.5 2.5-2 0.8-3.5 2.5-3.5 5 0 3 3 5 6.5 5h14c4.5 0 8-3 7.5-8z" fill="#94a3b8" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
-                            <!-- Sole detail -->
-                            <path d="M4 23c3 3 9 4 14.5 4 4.5 0 8-1.5 9.5-3.5" stroke="#f1f5f9" stroke-width="2.5" stroke-linecap="round"/>
-                            <!-- Laces -->
-                            <path d="M10 14.5l3.5-2.5M13.5 16.5l3.5-2.5M17 18.5l3.5-2.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-                            <!-- Side accent -->
-                            <path d="M8 18c3-1.5 8-1.5 11 1.5" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+                        <span>GEMA</span>
+                        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 2px 4px rgba(255,255,255,0.15)); margin: 0 2px;">
+                            <!-- Stems -->
+                            <path d="M18 6 Q13 13 10 22" stroke="#4ade80" stroke-width="2" stroke-linecap="round" fill="none"/>
+                            <path d="M18 6 Q21 14 22 24" stroke="#4ade80" stroke-width="2" stroke-linecap="round" fill="none"/>
+                            <!-- Leaf -->
+                            <path d="M18 6 C21 3 27 3 25 9 C21 9 19 8 18 6 Z" fill="#22c55e" stroke="#4ade80" stroke-width="1"/>
+                            <!-- Cherry Left -->
+                            <circle cx="10" cy="22" r="6" fill="#ef4444"/>
+                            <circle cx="8" cy="20" r="1.5" fill="#ffffff" opacity="0.8"/>
+                            <!-- Cherry Right -->
+                            <circle cx="22" cy="24" r="6" fill="#dc2626"/>
+                            <circle cx="20" cy="22" r="1.5" fill="#ffffff" opacity="0.8"/>
                         </svg>
-                        <span>KICKS</span>
+                        <span>ERP</span>
                     </div>
                 <button id="btn-close-sidebar-arrow" class="mobile-only-btn" style="background: transparent; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; margin-left: auto; padding: 4px;"><i class="fa-solid fa-chevron-left"></i></button>
             </div>
@@ -46,35 +49,19 @@
                 </a>
                 <a href="#" class="nav-item" data-tab="maestro">
                     <i class="fa-solid fa-book"></i>
-                    <span>Maestro de Zapatos</span>
+                    <span>Maestro de Items</span>
                 </a>
                 <a href="#" class="nav-item" data-tab="inventario">
                     <i class="fa-solid fa-boxes-stacked"></i>
                     <span>Stock y Existencias</span>
                 </a>
-                <a href="#" class="nav-item" data-tab="clientes">
-                    <i class="fa-solid fa-users"></i>
-                    <span>Clientes</span>
-                </a>
                 <a href="#" class="nav-item" data-tab="proveedores">
                     <i class="fa-solid fa-truck-ramp-box"></i>
                     <span>Proveedores</span>
                 </a>
-                <a href="#" class="nav-item admin-only" data-tab="traslados">
-                    <i class="fa-solid fa-truck-moving"></i>
-                    <span>Traslados</span>
-                </a>
-                <a href="#" class="nav-item" data-tab="ajustes">
-                    <i class="fa-solid fa-sliders"></i>
-                    <span>Ajustes Stock</span>
-                </a>
                 <a href="#" class="nav-item" data-tab="compras">
                     <i class="fa-solid fa-cart-flatbed"></i>
                     <span>Órdenes & Entradas</span>
-                </a>
-                <a href="#" class="nav-item" data-tab="usuarios">
-                    <i class="fa-solid fa-user-gear"></i>
-                    <span>Asesores & Acceso</span>
                 </a>
                 <a href="#" class="nav-item" data-tab="reportes">
                     <i class="fa-solid fa-chart-pie"></i>
@@ -140,7 +127,25 @@
                 
                 <!-- PESTAÑA: POS (PUNTO DE VENTA) -->
                 <section id="tab-pos" class="tab-pane active">
-                    <div class="pos-grid">
+                    <!-- Tabs Secundarios del POS -->
+                    <div class="pos-secondary-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
+                        <button class="filter-btn active" id="btn-subtab-pos-facturacion" data-pos-subtab="facturacion">
+                            <i class="fa-solid fa-cash-register"></i> Facturación POS
+                        </button>
+                        <button class="filter-btn" id="btn-subtab-pos-tablet" data-pos-subtab="tablet">
+                            <i class="fa-solid fa-tablet-screen-button"></i> Toma Pedidos (Tablet)
+                        </button>
+                        <button class="filter-btn" id="btn-subtab-pos-kds" data-pos-subtab="kds">
+                            <i class="fa-solid fa-fire-burner"></i> Cocina KDS
+                        </button>
+                        <button class="filter-btn" id="btn-subtab-pos-clientes" data-pos-subtab="clientes">
+                            <i class="fa-solid fa-users"></i> Clientes
+                        </button>
+                    </div>
+
+                    <!-- SUBTAB 1: FACTURACIÓN POS -->
+                    <div id="subtab-pos-facturacion" class="pos-subtab-pane active">
+                        <div class="pos-grid">
                         <!-- Panel Izquierdo: Catálogo de Zapatos -->
                         <div class="pos-catalog">
                             <!-- BOTONES SUPERIORES (Avanzado y Sincronizar) -->
@@ -150,6 +155,9 @@
                                 </button>
                                 <button id="btn-sync-catalog" style="background: transparent; border: 1px solid var(--primary); color: var(--primary); font-size: 11px; padding: 6px 12px; height: 32px; border-radius: 4px; font-weight: 600; cursor: pointer; transition: 0.2s;" title="Sincronizar Catálogo Offline">
                                     <i class="fa-solid fa-cloud-arrow-down"></i> Sincronizar
+                                </button>
+                                <button id="btn-pos-load-table" style="background: var(--primary); border: 1px solid var(--primary); color: #ffffff; font-size: 11px; padding: 6px 16px; height: 32px; border-radius: 4px; font-weight: 700; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" title="Cargar Consumo de Mesa">
+                                    <i class="fa-solid fa-utensils"></i> Cargar Mesa
                                 </button>
                             </div>
 
@@ -233,52 +241,169 @@
                                 </button>
                             </div>
                         </div>
+                    </div> <!-- Closes pos-grid -->
+                    </div> <!-- Closes subtab-pos-facturacion -->
+
+                    <!-- SUBTAB 2: TOMA PEDIDOS TABLET -->
+                    <div id="subtab-pos-tablet" class="pos-subtab-pane" style="display: none;">
+                        <div class="table-container-header" style="margin-bottom: 20px;">
+                            <h2>Panel de Mesas & Comandas (Tablet)</h2>
+                        </div>
+
+                        <!-- MESA GRID -->
+                        <div id="tablet-mesas-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px;">
+                            <!-- Generado dinámicamente: Mesa 1..12, Barra, Para Llevar -->
+                        </div>
+
+                        <!-- PANEL DE COMANDA (OCULTO POR DEFECTO) -->
+                        <div id="panel-tablet-comanda" style="display: none; margin-top: 25px; background: var(--bg-surface); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                                <h3 id="comanda-mesa-title" style="margin: 0; color: var(--primary);">Tomando Pedido: Mesa 1</h3>
+                                <button class="action-btn-danger" id="btn-comanda-cerrar-panel" style="padding: 6px 12px; font-size: 12px;">Volver a Mesas</button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 20px;">
+                                <!-- SELECTOR DE PRODUCTOS -->
+                                <div>
+                                    <h4>Categorías del Menú</h4>
+                                    <div style="display: flex; gap: 10px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px;" id="comanda-categorias-bar">
+                                        <button class="filter-btn active" data-category="ALL">TODOS</button>
+                                        <button class="filter-btn" data-category="COMIDAS">COMIDAS</button>
+                                        <button class="filter-btn" data-category="BEBIDAS">BEBIDAS</button>
+                                        <button class="filter-btn" data-category="POSTRES">POSTRES</button>
+                                        <button class="filter-btn" data-category="OTROS">OTROS</button>
+                                    </div>
+                                    <div id="comanda-productos-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+                                        <!-- Cargado dinámicamente -->
+                                    </div>
+                                </div>
+
+                                <!-- CARRITO / PEDIDO ACTUAL DE LA MESA -->
+                                <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column;">
+                                    <h4>Detalle del Pedido</h4>
+                                    <div id="comanda-items-lista" style="flex: 1; max-height: 320px; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                                        <!-- Items seleccionados aparecerán aquí -->
+                                    </div>
+                                    <div style="border-top: 1px solid var(--border-color); margin-top: 15px; padding-top: 15px;">
+                                        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 16px; margin-bottom: 10px;">
+                                            <span>Total:</span>
+                                            <span id="comanda-total" style="color: var(--primary);">$ 0.00</span>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 10px;">
+                                            <label style="font-size: 11px;">Notas para Cocina:</label>
+                                            <input type="text" id="comanda-observaciones" placeholder="Ej: Entregar entradas primero" class="modern-input" style="width: 100%; font-size: 12px; padding: 6px 10px;">
+                                        </div>
+                                        <button class="action-btn-primary" id="btn-comanda-enviar-cocina" style="width: 100%; padding: 12px; font-weight: bold; font-size: 14px;">
+                                            <i class="fa-solid fa-paper-plane"></i> ENVIAR A COCINA
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SUBTAB 3: COCINA KDS -->
+                    <div id="subtab-pos-kds" class="pos-subtab-pane" style="display: none;">
+                        <div class="table-container-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                            <h2>Pantalla de Cocina / KDS</h2>
+                            <span style="font-size: 12px; color: var(--text-muted);"><i class="fa-solid fa-rotate"></i> Actualización automática activa</span>
+                        </div>
+
+                        <!-- BOARD KANBAN DE PEDIDOS -->
+                        <div id="cocina-kds-board" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; align-items: start;">
+                            <!-- Tarjetas de pedidos de mesa activos -->
+                        </div>
+                    </div>
+
+                    <!-- SUBTAB 4: CLIENTES -->
+                    <div id="subtab-pos-clientes" class="pos-subtab-pane" style="display: none;">
+                        <div class="table-container-header">
+                            <h2>Gestión de Clientes</h2>
+                            <button class="action-btn-primary" id="btn-add-customer">
+                                <i class="fa-solid fa-plus"></i> Registrar Cliente
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Documento / NIT</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Teléfono</th>
+                                        <th>Email</th>
+                                        <th>Ciudad</th>
+                                        <th>Fecha Registro</th>
+                                        <th class="admin-only-col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customers-table-body">
+                                    <tr>
+                                        <td>222222222222</td>
+                                        <td>CONSUMIDOR FINAL</td>
+                                        <td>-</td>
+                                        <td>-</td>
+                                        <td>BOGOTA</td>
+                                        <td>21/06/2026</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
 
                 <!-- PESTAÑA: MAESTRO DE ZAPATOS -->
                 <section id="tab-maestro" class="tab-pane">
-                    
-                    <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <h2>Maestro de Zapatos</h2>
-                            <button class="action-btn-primary" id="btn-add-shoe">
-                                <i class="fa-solid fa-plus"></i> Añadir Nuevo Zapato
-                            </button>
-                        </div>
+                    <!-- Tabs Secundarios del Maestro -->
+                    <div class="maestro-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
+                        <button class="filter-btn active" id="btn-subtab-maestro-items" data-maestro-subtab="items">
+                            <i class="fa-solid fa-book"></i> Lista de Items
+                        </button>
+                        <button class="filter-btn" id="btn-subtab-maestro-recetas" data-maestro-subtab="recetas">
+                            <i class="fa-solid fa-kitchen-set"></i> Recetas & Cocina
+                        </button>
+                    </div>
+
+                    <!-- SUBTAB 1: LISTA DE ITEMS -->
+                    <div id="subtab-maestro-items" class="maestro-subtab-pane active">
+                        <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <h2>Maestro de Items</h2>
+                                <button class="action-btn-primary" id="btn-add-shoe">
+                                    <i class="fa-solid fa-plus"></i> Añadir Nuevo Item
+                                </button>
+                            </div>
                         
                         <!-- FILTROS DINAMICOS -->
                         <div class="filters-container" style="display: flex; gap: 12px; flex-wrap: wrap; background: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                             <div style="flex: 1; min-width: 200px;">
                                 <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Buscar Ref / Nombre</label>
-                                <input type="text" id="filter-maestro-text" class="modern-input" placeholder="Ej. NIKE123..." style="margin-top: 4px; width: 100%;">
+                                <input type="text" id="filter-maestro-text" class="modern-input" placeholder="Ej. HAR-001 / PASTEL..." style="margin-top: 4px; width: 100%;">
                             </div>
                             
                             <div style="flex: 1; min-width: 150px;">
-                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Marca</label>
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Categoría Inventario</label>
                                 <select id="filter-maestro-marca" class="modern-input" style="margin-top: 4px; width: 100%;">
-                                    <option value="">Todas las Marcas</option>
-                                    <option value="ADIDAS">ADIDAS</option>
-                                    <option value="NIKE">NIKE</option>
-                                    <option value="PUMA">PUMA</option>
-                                    <option value="LACOSTE">LACOSTE</option>
-                                    <option value="HUGOBOSS">HUGOBOSS</option>
-                                    <option value="NEWBALANCE">NEWBALANCE</option>
-                                    <option value="REEBOK">REEBOK</option>
-                                    <option value="LOUISVUITTON">LOUISVUITTON</option>
-                                    <option value="GUCCI">GUCCI</option>
-                                    <option value="ARMANI">ARMANI</option>
-                                    <option value="GENERAL">OTRA / GENERAL</option>
+                                    <option value="">Todas las Categorías</option>
+                                    <option value="GENERAL">GENERAL</option>
+                                    <option value="ABARROTES">ABARROTES</option>
+                                    <option value="LÁCTEOS">LÁCTEOS</option>
+                                    <option value="CARNES">CARNES</option>
+                                    <option value="BEBIDAS">BEBIDAS</option>
+                                    <option value="POSTRES">POSTRES</option>
+                                    <option value="PANADERÍA">PANADERÍA</option>
+                                    <option value="VERDURAS">VERDURAS</option>
                                 </select>
                             </div>
                             <div style="flex: 1; min-width: 150px;">
-                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea / Categoría</label>
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea de Menú</label>
                                 <select id="filter-maestro-linea" class="modern-input" style="margin-top: 4px; width: 100%;">
-                                    <option value="">Todas las líneas</option>
-                                    <option value="HOMBRE">Hombre</option>
-                                    <option value="MUJER">Mujer</option>
-                                    <option value="NIÑA">Niña</option>
-                                    <option value="NIÑO">Niño</option>
+                                    <option value="">Todas las Líneas</option>
+                                    <option value="GENERAL">GENERAL</option>
+                                    <option value="COMIDAS">COMIDAS</option>
+                                    <option value="BEBIDAS">BEBIDAS</option>
+                                    <option value="POSTRES">POSTRES</option>
+                                    <option value="ENTRADAS">ENTRADAS</option>
+                                    <option value="OTROS">OTROS</option>
                                 </select>
                             </div>
                             
@@ -304,6 +429,142 @@
                             </tbody>
                         </table>
                     </div>
+                    </div> <!-- Closes subtab-maestro-items -->
+
+                    <!-- SUBTAB 2: RECETAS Y PRODUCCIÓN -->
+                    <div id="subtab-maestro-recetas" class="maestro-subtab-pane" style="display: none; margin-top: 20px;">
+                        <div class="table-container-header" style="flex-direction: column; align-items: stretch; gap: 16px; border-bottom: none; padding-bottom: 0;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <h2>Recetas & Cocina (Transformación)</h2>
+                            </div>
+                            
+                            <!-- Sub-pestañas de Recetas -->
+                            <div style="display: flex; gap: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                                <button class="filter-btn active" id="btn-subtab-recetas">Lista de Recetas (BOM)</button>
+                                <button class="filter-btn" id="btn-subtab-ordenes">Órdenes de Transformación</button>
+                            </div>
+                        </div>
+
+                        <!-- VISTA 1: LISTA DE RECETAS -->
+                        <div id="subtab-view-recetas" class="recetas-view-pane active" style="margin-top: 20px;">
+                            <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+                                <button class="action-btn-primary" id="btn-new-recipe">
+                                    <i class="fa-solid fa-plus"></i> Crear Nueva Receta
+                                </button>
+                            </div>
+                            
+                            <!-- Formulario de Creación de Receta (Oculto por defecto) -->
+                            <div id="panel-create-recipe" style="display: none; background: var(--bg-surface); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                                <h3>Nueva Receta / Fórmula de Consumo</h3>
+                                <form id="form-create-recipe" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                                    <div class="form-group col-span-2">
+                                        <label>Producto a Producir (Plato / Alimento Terminado o Semielaborado)</label>
+                                        <select id="recipe-finished-product" required class="modern-input" style="width: 100%;"></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Nombre de la Receta / Fórmula</label>
+                                        <input type="text" id="recipe-name" required placeholder="Ej: Receta Estándar Pastel de Chocolate">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Instrucciones de Preparación / Procedimiento</label>
+                                        <input type="text" id="recipe-instructions" placeholder="Ej: Batir huevos, hornear a 180C por 45 min...">
+                                    </div>
+                                    
+                                    <div class="col-span-2" style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 10px;">
+                                        <h4>Ingredientes / Insumos Requeridos (Materia Prima)</h4>
+                                        <div id="recipe-ingredients-rows" style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px;">
+                                            <!-- Filas de ingredientes dinámicas -->
+                                        </div>
+                                        <button type="button" class="action-btn-secondary" id="btn-recipe-add-ingredient-row" style="margin-top: 10px; padding: 6px 12px; font-size: 11px;">
+                                            <i class="fa-solid fa-plus"></i> Añadir Ingrediente
+                                        </button>
+                                    </div>
+
+                                    <div class="col-span-2" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                                        <button type="button" class="action-btn-danger" id="btn-cancel-create-recipe" style="padding: 8px 16px;">Cancelar</button>
+                                        <button type="submit" class="action-btn-primary" style="padding: 8px 16px;">Guardar Receta</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Tabla de Recetas -->
+                            <div class="table-wrapper">
+                                <table class="app-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 80px;">ID</th>
+                                            <th>Producto Final</th>
+                                            <th>Nombre Receta</th>
+                                            <th>Instrucciones</th>
+                                            <th style="width: 120px; text-align: center;">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recipes-table-body">
+                                        <!-- Cargado dinámicamente -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- VISTA 2: ÓRDENES DE TRANSFORMACIÓN -->
+                        <div id="subtab-view-ordenes" class="recetas-view-pane" style="display: none; margin-top: 20px;">
+                            <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+                                <button class="action-btn-primary" id="btn-new-prod-order">
+                                    <i class="fa-solid fa-plus"></i> Iniciar Orden de Cocina / Producción
+                                </button>
+                            </div>
+
+                            <!-- Formulario de Creación de Orden (Oculto por defecto) -->
+                            <div id="panel-create-prod-order" style="display: none; background: var(--bg-surface); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 20px;">
+                                <h3>Iniciar Orden de Cocina / Producción</h3>
+                                <form id="form-create-prod-order" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                                    <div class="form-group">
+                                        <label>Producto a Producir</label>
+                                        <select id="prod-order-product" required class="modern-input" style="width: 100%;"></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Cantidad a Producir (Unidades / Kg / Porciones)</label>
+                                        <input type="number" step="0.0001" id="prod-order-quantity" required placeholder="Ej: 5.0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Costo Estimado de Mano de Obra / Labor (COP)</label>
+                                        <input type="number" step="0.01" id="prod-order-labor-cost" value="0.00">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Observaciones / Notas</label>
+                                        <input type="text" id="prod-order-notes" placeholder="Ej: Batch mañana sábado...">
+                                    </div>
+
+                                    <div class="col-span-2" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                                        <button type="button" class="action-btn-danger" id="btn-cancel-create-prod-order" style="padding: 8px 16px;">Cancelar</button>
+                                        <button type="submit" class="action-btn-primary" style="padding: 8px 16px;">Crear Orden (Borrador)</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Tabla de Órdenes de Producción -->
+                            <div class="table-wrapper">
+                                <table class="app-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 80px;">ID</th>
+                                            <th>Producto</th>
+                                            <th style="text-align: right;">Cantidad</th>
+                                            <th style="text-align: right;">Costo Insumos</th>
+                                            <th style="text-align: right;">Costo Labor</th>
+                                            <th style="text-align: right;">Costo Total</th>
+                                            <th style="text-align: center;">Estado</th>
+                                            <th>Fecha Creación</th>
+                                            <th style="width: 150px; text-align: center;">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="prod-orders-table-body">
+                                        <!-- Cargado dinámicamente -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 
@@ -319,6 +580,8 @@
                         <!-- Secondary Tabs -->
                         <div class="inventario-tabs" style="display: flex; gap: 15px; margin-bottom: 5px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
                             <button class="filter-btn active" id="btn-show-inv-table">Inventario Actual</button>
+                            <button class="filter-btn" id="btn-show-inv-adjustments">Ajustes Stock</button>
+                            <button class="filter-btn admin-only-col" id="btn-show-inv-traslados">Traslados</button>
                             <button class="filter-btn" id="btn-show-inv-reports"><i class="fa-solid fa-file-excel" style="color: #10b981;"></i> Informes</button>
                         </div>
                         
@@ -328,34 +591,33 @@
                             <div class="filters-container" style="display: flex; gap: 12px; flex-wrap: wrap; background: var(--bg-sidebar); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                                 <div style="flex: 1; min-width: 200px;">
                                     <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Buscar Ref / Nombre</label>
-                                    <input type="text" id="filter-inv-text" class="modern-input" placeholder="Ej. NIKE123..." style="margin-top: 4px; width: 100%;">
+                                    <input type="text" id="filter-inv-text" class="modern-input" placeholder="Ej. HAR-001 / PASTEL..." style="margin-top: 4px; width: 100%;">
                                 </div>
                                 
                                 <div style="flex: 1; min-width: 150px;">
-                                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Marca</label>
+                                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Categoría Inventario</label>
                                     <select id="filter-inv-marca" class="modern-input" style="margin-top: 4px; width: 100%;">
-                                        <option value="">Todas las Marcas</option>
-                                        <option value="ADIDAS">ADIDAS</option>
-                                        <option value="NIKE">NIKE</option>
-                                        <option value="PUMA">PUMA</option>
-                                        <option value="LACOSTE">LACOSTE</option>
-                                        <option value="HUGOBOSS">HUGOBOSS</option>
-                                        <option value="NEWBALANCE">NEWBALANCE</option>
-                                        <option value="REEBOK">REEBOK</option>
-                                        <option value="LOUISVUITTON">LOUISVUITTON</option>
-                                        <option value="GUCCI">GUCCI</option>
-                                        <option value="ARMANI">ARMANI</option>
-                                        <option value="GENERAL">OTRA / GENERAL</option>
+                                        <option value="">Todas las Categorías</option>
+                                        <option value="GENERAL">GENERAL</option>
+                                        <option value="ABARROTES">ABARROTES</option>
+                                        <option value="LÁCTEOS">LÁCTEOS</option>
+                                        <option value="CARNES">CARNES</option>
+                                        <option value="BEBIDAS">BEBIDAS</option>
+                                        <option value="POSTRES">POSTRES</option>
+                                        <option value="PANADERÍA">PANADERÍA</option>
+                                        <option value="VERDURAS">VERDURAS</option>
                                     </select>
                                 </div>
                                 <div style="flex: 1; min-width: 150px;">
-                                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea / Categoría</label>
+                                    <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Línea de Menú</label>
                                     <select id="filter-inv-linea" class="modern-input" style="margin-top: 4px; width: 100%;">
-                                        <option value="">Todas las líneas</option>
-                                        <option value="HOMBRE">Hombre</option>
-                                        <option value="MUJER">Mujer</option>
-                                        <option value="NIÑA">Niña</option>
-                                        <option value="NIÑO">Niño</option>
+                                        <option value="">Todas las Líneas</option>
+                                        <option value="GENERAL">GENERAL</option>
+                                        <option value="COMIDAS">COMIDAS</option>
+                                        <option value="BEBIDAS">BEBIDAS</option>
+                                        <option value="POSTRES">POSTRES</option>
+                                        <option value="ENTRADAS">ENTRADAS</option>
+                                        <option value="OTROS">OTROS</option>
                                     </select>
                                 </div>
                                 <div style="flex: 1; min-width: 150px;">
@@ -410,43 +672,123 @@
                             </div>
                         </div>
 
+                        <!-- Vista 3: Ajustes de Inventario -->
+                        <div id="view-inv-adjustments" class="inv-view-pane" style="display: none; margin-top: 20px;">
+                            <div class="table-container-header" style="border-bottom: none; margin-bottom: 15px; padding-bottom: 0;">
+                                <h2 style="font-size: 20px;">Gestión de Inventarios y Ajustes</h2>
+                                <div style="display: flex; gap: 10px;">
+                                    <button class="action-btn-primary" id="btn-add-adjustment">
+                                        <i class="fa-solid fa-plus"></i> Crear Ajuste Manual
+                                    </button>
+                                    <button class="action-btn-primary" id="btn-add-conteo" style="background: var(--secondary-gradient);">
+                                        <i class="fa-solid fa-clipboard-list"></i> Nuevo Inventario Cíclico
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Tabs Secundarios de Ajustes -->
+                            <div class="ajustes-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
+                                <button class="filter-btn active" id="btn-show-ajustes-hist">Histórico de Ajustes</button>
+                                <button class="filter-btn" id="btn-show-ajustes-ciclicos">Inventarios Selectivos / Cíclicos</button>
+                            </div>
+
+                            <!-- Sub-Vista 1: Histórico de Ajustes -->
+                            <div id="view-ajustes-hist" class="ajustes-view-pane active">
+                                <div class="table-wrapper">
+                                    <table class="app-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Ajuste #</th>
+                                                <th>Fecha</th>
+                                                <th>Motivo</th>
+                                                <th>Tipo</th>
+                                                <th>Bodega</th>
+                                                <th>Asesor</th>
+                                                <th>Total Ajustado</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="adjustments-table-body">
+                                            <!-- Cargado dinámicamente -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Sub-Vista 2: Inventarios Cíclicos -->
+                            <div id="view-ajustes-ciclicos" class="ajustes-view-pane" style="display: none;">
+                                <div class="table-wrapper">
+                                    <table class="app-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Conteo #</th>
+                                                <th>Fecha Inicio</th>
+                                                <th>Bodega</th>
+                                                <th>Auditor / Usuario</th>
+                                                <th>Estado</th>
+                                                <th>Fecha Finalizado</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="conteos-table-body">
+                                            <!-- Cargado dinámicamente -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vista 4: Traslados de Inventario -->
+                        <div id="view-inv-traslados" class="inv-view-pane" style="display: none; margin-top: 20px;">
+                            <div class="table-container-header" style="border-bottom: none; margin-bottom: 15px; padding-bottom: 0;">
+                                <h2 style="font-size: 20px;">Traslados de Inventario entre Bodegas</h2>
+                            </div>
+                            
+                            <div style="max-width: 600px; background: var(--bg-surface); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color);">
+                                <form id="form-traslado" style="display: grid; grid-template-columns: 1fr; gap: 20px;">
+                                    <div class="form-group">
+                                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Producto a Trasladar</label>
+                                        <select id="traslado-producto" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                                            <!-- Cargado dinámicamente -->
+                                        </select>
+                                    </div>
+                                    
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                                        <div class="form-group">
+                                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Bodega de Origen</label>
+                                            <select id="traslado-origen" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                                                <!-- Cargado dinámicamente -->
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Bodega de Destino</label>
+                                            <select id="traslado-destino" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                                                <!-- Cargado dinámicamente -->
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Cantidad a Trasladar</label>
+                                        <input type="number" id="traslado-cantidad" min="0.01" step="any" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" required>
+                                    </div>
+                                    
+                                    <div class="form-group">
+                                        <label style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-muted);">Observaciones / Detalle</label>
+                                        <input type="text" id="traslado-obs" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-color);" placeholder="Ej: Traslado de stock por alta rotación">
+                                    </div>
+                                    
+                                    <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+                                        <button type="submit" class="action-btn-primary">
+                                            <i class="fa-solid fa-truck-moving"></i> Registrar Traslado
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
-                <!-- PESTAÑA: CLIENTES -->
-                <section id="tab-clientes" class="tab-pane">
-                    <div class="table-container-header">
-                        <h2>Gestión de Clientes</h2>
-                        <button class="action-btn-primary" id="btn-add-customer">
-                            <i class="fa-solid fa-plus"></i> Registrar Cliente
-                        </button>
-                    </div>
-                    <div class="table-wrapper">
-                        <table class="app-table">
-                            <thead>
-                                <tr>
-                                    <th>Documento / NIT</th>
-                                    <th>Nombre Completo</th>
-                                    <th>Teléfono</th>
-                                    <th>Email</th>
-                                    <th>Ciudad</th>
-                                    <th>Fecha Registro</th>
-                                    <th class="admin-only-col">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="customers-table-body">
-                                <tr>
-                                    <td>222222222222</td>
-                                    <td>CONSUMIDOR FINAL</td>
-                                    <td>-</td>
-                                    <td>-</td>
-                                    <td>BOGOTA</td>
-                                    <td>21/06/2026</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
 
                 <!-- PESTAÑA: PROVEEDORES -->
                 <section id="tab-proveedores" class="tab-pane">
@@ -534,8 +876,8 @@
                             <p>Total recaudado en el punto de venta</p>
                         </div>
                         <div class="report-card">
-                            <h3><i class="fa-solid fa-box"></i> Zapatos en Stock</h3>
-                            <div class="report-value" id="report-stock-qty">0 pares</div>
+                            <h3><i class="fa-solid fa-box"></i> Items en Stock</h3>
+                            <div class="report-value" id="report-stock-qty">0 unidades</div>
                             <p>Total de inventario disponible</p>
                         </div>
                         <div class="report-card">
@@ -606,71 +948,6 @@
                 </div>
 
 
-                </section>
-                <!-- PESTAÑA: AJUSTES DE INVENTARIO -->
-                <section id="tab-ajustes" class="tab-pane">
-                    <div class="table-container-header">
-                        <h2>Gestión de Inventarios y Ajustes</h2>
-                        <div style="display: flex; gap: 10px;">
-                            <button class="action-btn-primary" id="btn-add-adjustment">
-                                <i class="fa-solid fa-plus"></i> Crear Ajuste Manual
-                            </button>
-                            <button class="action-btn-primary" id="btn-add-conteo" style="background: var(--secondary-gradient);">
-                                <i class="fa-solid fa-clipboard-list"></i> Nuevo Inventario Cíclico
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Tabs Secundarios -->
-                    <div class="ajustes-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
-                        <button class="filter-btn active" id="btn-show-ajustes-hist">Histórico de Ajustes</button>
-                        <button class="filter-btn" id="btn-show-ajustes-ciclicos">Inventarios Selectivos / Cíclicos</button>
-                    </div>
-
-                    <!-- Vista 1: Histórico de Ajustes -->
-                    <div id="view-ajustes-hist" class="ajustes-view-pane active">
-                        <div class="table-wrapper">
-                            <table class="app-table">
-                                <thead>
-                                    <tr>
-                                        <th>Ajuste #</th>
-                                        <th>Fecha</th>
-                                        <th>Motivo</th>
-                                        <th>Tipo</th>
-                                        <th>Bodega</th>
-                                        <th>Asesor</th>
-                                        <th>Total Ajustado</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adjustments-table-body">
-                                    <!-- Cargado dinámicamente -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- Vista 2: Inventarios Cíclicos -->
-                    <div id="view-ajustes-ciclicos" class="ajustes-view-pane" style="display: none;">
-                        <div class="table-wrapper">
-                            <table class="app-table">
-                                <thead>
-                                    <tr>
-                                        <th>Conteo #</th>
-                                        <th>Fecha Inicio</th>
-                                        <th>Bodega</th>
-                                        <th>Auditor / Usuario</th>
-                                        <th>Estado</th>
-                                        <th>Fecha Finalizado</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="conteos-table-body">
-                                    <!-- Cargado dinámicamente -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
                 </section>
 
                 <!-- PESTAÑA: COMPRAS Y ENTRADAS -->
@@ -818,32 +1095,6 @@
                 </div>
                 </section>
 
-                <!-- PESTAÑA: CONTROL DE USUARIOS -->
-                <section id="tab-usuarios" class="tab-pane">
-                    <div class="table-container-header">
-                        <h2>Gestión de Asesores y Usuarios</h2>
-                        <button class="action-btn-primary" id="btn-add-user">
-                            <i class="fa-solid fa-user-plus"></i> Registrar Nuevo Usuario
-                        </button>
-                    </div>
-                    <div class="table-wrapper">
-                        <table class="app-table">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Nombre de Usuario</th>
-                                    <th>Nombre Completo</th>
-                                    <th>Perfil / Rol</th>
-                                    <th>Estado</th>
-                                    <th class="admin-only-col">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="users-table-body">
-                                <!-- Cargado dinámicamente -->
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
 
                 <!-- PESTAÑA: DOCUMENTOS -->
                 <section id="tab-documentos" class="tab-pane">
@@ -1006,56 +1257,98 @@
 
                 <!-- PESTAÑA: CONFIGURACIÓN GENERAL -->
                 <section id="tab-configuracion" class="tab-pane">
-                    <div class="table-container-header">
-                        <h2>Configuración General de la Empresa</h2>
+                    <!-- Tabs Secundarios de Configuración -->
+                    <div class="configuracion-tabs" style="display: flex; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; align-items: center;">
+                        <button class="filter-btn active" id="btn-subtab-config-empresa" data-config-subtab="empresa">
+                            <i class="fa-solid fa-building"></i> Datos de la Sede
+                        </button>
+                        <button class="filter-btn" id="btn-subtab-config-usuarios" data-config-subtab="usuarios">
+                            <i class="fa-solid fa-user-gear"></i> Asesores & Acceso
+                        </button>
                     </div>
 
-                    <div style="max-width: 700px; background: var(--bg-surface); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 20px;">
-                        <form id="form-configuracion" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-                            <div class="form-group col-span-2">
-                                <label>Razón Social</label>
-                                <input type="text" id="config-razon-social" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Nombre Comercial</label>
-                                <input type="text" id="config-nombre-comercial">
-                            </div>
-                            <div class="form-group">
-                                <label>NIT</label>
-                                <input type="text" id="config-nit" required>
-                            </div>
-                            <div class="form-group">
-                                <label>IVA Predeterminado (%)</label>
-                                <input type="number" step="0.01" id="config-iva" required>
-                            </div>
-                            <div class="form-group">
-                                <label>UVT Vigente (COP)</label>
-                                <input type="number" step="0.01" id="config-uvt" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Impuesto Nacional Bolsas (COP)</label>
-                                <input type="number" step="0.01" id="config-impuesto-bolsa" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Ciudad</label>
-                                <input type="text" id="config-ciudad" required>
-                            </div>
-                            <div class="form-group col-span-2">
-                                <label>Dirección de la Sede Principal</label>
-                                <input type="text" id="config-direccion">
-                            </div>
-                            <div class="form-group col-span-2">
-                                <label>Teléfono de Contacto</label>
-                                <input type="text" id="config-telefono">
-                            </div>
-                            <div style="grid-column: span 2; display: flex; justify-content: flex-end; margin-top: 15px;">
-                                <button type="submit" class="action-btn-primary">
-                                    <i class="fa-solid fa-save"></i> Guardar Configuración
-                                </button>
-                            </div>
-                        </form>
+                    <!-- SUBTAB 1: DATOS DE LA EMPRESA -->
+                    <div id="subtab-config-empresa" class="config-subtab-pane active">
+                        <div class="table-container-header">
+                            <h2>Configuración General de la Empresa</h2>
+                        </div>
+
+                        <div style="max-width: 700px; background: var(--bg-surface); padding: 25px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 20px;">
+                            <form id="form-configuracion" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                                <div class="form-group col-span-2">
+                                    <label>Razón Social</label>
+                                    <input type="text" id="config-razon-social" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Nombre Comercial</label>
+                                    <input type="text" id="config-nombre-comercial">
+                                </div>
+                                <div class="form-group">
+                                    <label>NIT</label>
+                                    <input type="text" id="config-nit" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>IVA Predeterminado (%)</label>
+                                    <input type="number" step="0.01" id="config-iva" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>UVT Vigente (COP)</label>
+                                    <input type="number" step="0.01" id="config-uvt" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Impuesto Nacional Bolsas (COP)</label>
+                                    <input type="number" step="0.01" id="config-impuesto-bolsa" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Ciudad</label>
+                                    <input type="text" id="config-ciudad" required>
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label>Dirección de la Sede Principal</label>
+                                    <input type="text" id="config-direccion">
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label>Teléfono de Contacto</label>
+                                    <input type="text" id="config-telefono">
+                                </div>
+                                <div style="grid-column: span 2; display: flex; justify-content: flex-end; margin-top: 15px;">
+                                    <button type="submit" class="action-btn-primary">
+                                        <i class="fa-solid fa-save"></i> Guardar Configuración
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- SUBTAB 2: GESTIÓN DE ASESORES Y USUARIOS -->
+                    <div id="subtab-config-usuarios" class="config-subtab-pane" style="display: none;">
+                        <div class="table-container-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                            <h2>Gestión de Asesores y Usuarios</h2>
+                            <button class="action-btn-primary" id="btn-add-user">
+                                <i class="fa-solid fa-user-plus"></i> Registrar Nuevo Usuario
+                            </button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre de Usuario</th>
+                                        <th>Nombre Completo</th>
+                                        <th>Perfil / Rol</th>
+                                        <th>Estado</th>
+                                        <th class="admin-only-col">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body">
+                                    <!-- Cargado dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </section>
+
+
 
             </div>
         </main>
@@ -1065,11 +1358,27 @@
     MODALES (VENTANAS FLOTANTES)
     ===================================================================== -->
 
+    <!-- MODAL: CARGAR MESA EN POS -->
+    <div class="modal-overlay" id="modal-pos-load-table">
+        <div class="modal-box" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>Cargar Pedido de Mesa</h2>
+                <button class="close-modal-btn" id="btn-close-load-table-modal">&times;</button>
+            </div>
+            <div style="padding: 15px;">
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 15px;">Selecciona una mesa con pedido activo para facturar en caja:</p>
+                <div id="pos-active-tables-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto;">
+                    <!-- Cargado dinámicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: AGREGAR NUEVO ZAPATO -->
     <div class="modal-overlay" id="modal-add-shoe-overlay">
         <div class="modal-box">
             <div class="modal-header">
-                <h2>Registrar Nuevo Zapato</h2>
+                <h2>Registrar Nuevo Item</h2>
                 <button class="close-modal-btn" id="btn-close-shoe-modal">&times;</button>
             </div>
             <form id="form-add-shoe">
@@ -1079,89 +1388,62 @@
                         <input type="text" id="shoe-sku" value="[AUTO-GENERADO]" disabled style="background-color: rgba(255,255,255,0.05); cursor: not-allowed; border-color: transparent;">
                     </div>
                     <div class="form-group">
-                        <label for="shoe-ref">Referencia de Fábrica:</label>
-                        <input type="text" id="shoe-ref" required placeholder="Ej: AIR-MAX-01">
+                        <label for="shoe-ref">Referencia / Código Corto:</label>
+                        <input type="text" id="shoe-ref" required placeholder="Ej: HAR-001">
                     </div>
                     <div class="form-group col-span-2">
-                        <label for="shoe-name">Nombre / Descripción Comercial:</label>
-                        <input type="text" id="shoe-name" required placeholder="Ej: TENIS RUNNING NIKE AIR MAX">
-                    </div>
-                    <div class="form-group col-span-2">
-                        <label>Colores Disponibles:</label>
-                        <div id="shoe-colors-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; max-height: 120px; overflow-y: auto; padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px;">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="BLANCO"> BLANCO</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="NEGRO"> NEGRO</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="AZUL"> AZUL</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="ROJO"> ROJO</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="GRIS"> GRIS</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="CAFE"> CAFÉ</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="BEIGE"> BEIGE</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="AMARILLO"> AMARILLO</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="VERDE"> VERDE</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="ROSA"> ROSA</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="MORADO"> MORADO</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="NARANJA"> NARANJA</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="MULTICOLOR"> MULTICOLOR</label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-color" value="SURTIDO"> SURTIDO</label>
-                        </div>
-                    </div>
-                    <div class="form-group col-span-2">
-                        <label>Tallas Disponibles:</label>
-                        <div id="shoe-sizes-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; max-height: 120px; overflow-y: auto; padding: 10px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px;">
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="18"> 18</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="19"> 19</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="20"> 20</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="21"> 21</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="22"> 22</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="23"> 23</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="24"> 24</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="25"> 25</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="26"> 26</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="27"> 27</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="28"> 28</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="29"> 29</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="30"> 30</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="31"> 31</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="32"> 32</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="33"> 33</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="34"> 34</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="35"> 35</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="36"> 36</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="37"> 37</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="38"> 38</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="39"> 39</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="40"> 40</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="41"> 41</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="42"> 42</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="43"> 43</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="44"> 44</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="45"> 45</label>
-                            <label style="display: flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer;"><input type="checkbox" name="shoe-size" value="UNICA"> ÚNICA</label>
-                        </div>
+                        <label for="shoe-name">Nombre del Item / Alimento:</label>
+                        <input type="text" id="shoe-name" required placeholder="Ej: HARINA DE TRIGO">
                     </div>
                     <div class="form-group">
-                        <label for="shoe-gender">Género / Línea:</label>
-                        <select id="shoe-gender" required>
-                            <option value="HOMBRE">Hombre</option>
-                            <option value="MUJER">Mujer</option>
-                            <option value="NIÑO">Niño</option>
-                            <option value="NIÑA">Niña</option>
+                        <label for="shoe-color">Variante / Presentación:</label>
+                        <input type="text" id="shoe-color" required value="GENERAL" placeholder="Ej: INTEGRAL, BLANCO, GENERAL">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-size">Tamaño / Contenido / Peso:</label>
+                        <input type="text" id="shoe-size" required value="UNICA" placeholder="Ej: 500G, 1LT, UNICA">
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-type">Tipo de Producto:</label>
+                        <select id="shoe-type" class="modern-input" required>
+                            <option value="PRODUCTO">PRODUCTO ESTÁNDAR</option>
+                            <option value="MATERIA_PRIMA" selected>MATERIA PRIMA (INGREDIENTE)</option>
+                            <option value="SEMI_ELABORADO">PRODUCTO SEMIELABORADO</option>
+                            <option value="PRODUCTO_TERMINADO">PRODUCTO TERMINADO (ALIMENTO)</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="shoe-brand">Marca:</label>
+                        <label for="shoe-unit">Unidad de Medida:</label>
+                        <select id="shoe-unit" class="modern-input" required>
+                            <option value="1">UND (Unidades)</option>
+                            <option value="2">GR (Gramos)</option>
+                            <option value="3">ML (Mililitros)</option>
+                            <option value="4">KG (Kilogramos)</option>
+                            <option value="5">LT (Litros)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-gender">Línea del Menú:</label>
+                        <select id="shoe-gender" required>
+                            <option value="GENERAL">GENERAL</option>
+                            <option value="COMIDAS">COMIDAS</option>
+                            <option value="BEBIDAS">BEBIDAS</option>
+                            <option value="POSTRES">POSTRES</option>
+                            <option value="ENTRADAS">ENTRADAS</option>
+                            <option value="OTROS">OTROS</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="shoe-brand">Categoría de Inventario:</label>
                         <select id="shoe-brand" required>
-                            <option value="ADIDAS">ADIDAS</option>
-                            <option value="NIKE">NIKE</option>
-                            <option value="PUMA">PUMA</option>
-                            <option value="LACOSTE">LACOSTE</option>
-                            <option value="HUGOBOSS">HUGOBOSS</option>
-                            <option value="NEWBALANCE">NEWBALANCE</option>
-                            <option value="REEBOK">REEBOK</option>
-                            <option value="LOUISVUITTON">LOUISVUITTON</option>
-                            <option value="GUCCI">GUCCI</option>
-                            <option value="ARMANI">ARMANI</option>
-                            <option value="GENERAL">OTRA / GENERAL</option>
+                            <option value="GENERAL">GENERAL</option>
+                            <option value="ABARROTES">ABARROTES</option>
+                            <option value="LÁCTEOS">LÁCTEOS</option>
+                            <option value="CARNES">CARNES</option>
+                            <option value="BEBIDAS">BEBIDAS</option>
+                            <option value="POSTRES">POSTRES</option>
+                            <option value="PANADERÍA">PANADERÍA</option>
+                            <option value="VERDURAS">VERDURAS</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1200,7 +1482,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-cancel" id="btn-cancel-shoe">Cancelar</button>
-                    <button type="submit" class="btn-submit">Guardar Zapato</button>
+                    <button type="submit" class="btn-submit">Guardar Item</button>
                 </div>
             </form>
         </div>
@@ -1224,28 +1506,36 @@
                         <input type="text" id="edit-shoe-name" required>
                     </div>
                     <div class="form-group">
-                        <label for="edit-shoe-gender">Género / Línea:</label>
+                        <label for="edit-shoe-gender">Línea del Menú:</label>
                         <select id="edit-shoe-gender" required>
-                            <option value="HOMBRE">Hombre</option>
-                            <option value="MUJER">Mujer</option>
-                            <option value="NIÑO">Niño</option>
-                            <option value="NIÑA">Niña</option>
+                            <option value="GENERAL">GENERAL</option>
+                            <option value="COMIDAS">COMIDAS</option>
+                            <option value="BEBIDAS">BEBIDAS</option>
+                            <option value="POSTRES">POSTRES</option>
+                            <option value="ENTRADAS">ENTRADAS</option>
+                            <option value="OTROS">OTROS</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="edit-shoe-brand">Marca:</label>
+                        <label for="edit-shoe-type">Tipo de Producto:</label>
+                        <select id="edit-shoe-type" class="modern-input" style="width: 100%;">
+                            <option value="PRODUCTO">PRODUCTO ESTÁNDAR</option>
+                            <option value="MATERIA_PRIMA">MATERIA PRIMA (INGREDIENTE)</option>
+                            <option value="SEMI_ELABORADO">PRODUCTO SEMIELABORADO</option>
+                            <option value="PRODUCTO_TERMINADO">PRODUCTO TERMINADO (ALIMENTO)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-brand">Categoría de Inventario:</label>
                         <select id="edit-shoe-brand" required>
-                            <option value="ADIDAS">ADIDAS</option>
-                            <option value="NIKE">NIKE</option>
-                            <option value="PUMA">PUMA</option>
-                            <option value="LACOSTE">LACOSTE</option>
-                            <option value="HUGOBOSS">HUGOBOSS</option>
-                            <option value="NEWBALANCE">NEWBALANCE</option>
-                            <option value="REEBOOK">REEBOOK</option>
-                            <option value="LOUISVUITTON">LOUISVUITTON</option>
-                            <option value="GUCCI">GUCCI</option>
-                            <option value="ARMANI">ARMANI</option>
-                            <option value="GENERAL">OTRA / GENERAL</option>
+                            <option value="GENERAL">GENERAL</option>
+                            <option value="ABARROTES">ABARROTES</option>
+                            <option value="LÁCTEOS">LÁCTEOS</option>
+                            <option value="CARNES">CARNES</option>
+                            <option value="BEBIDAS">BEBIDAS</option>
+                            <option value="POSTRES">POSTRES</option>
+                            <option value="PANADERÍA">PANADERÍA</option>
+                            <option value="VERDURAS">VERDURAS</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1256,63 +1546,27 @@
                     <!-- NUEVOS CAMPOS AÑADIDOS -->
                     <div class="form-group col-span-2" style="background: rgba(231, 76, 60, 0.1); border: 1px solid rgba(231, 76, 60, 0.3); padding: 10px; border-radius: 6px; margin-bottom: 10px;">
                         <p style="color: #e74c3c; font-size: 11px; margin: 0;">
-                            <i class="fa-solid fa-triangle-exclamation"></i> <strong>PRECAUCIÓN:</strong> Modificar el <strong>Color</strong> o la <strong>Talla</strong> desde esta ventana maestra sobreescribirá esos valores para <strong>todas</strong> las existencias y variantes actuales de esta referencia. Úsalo solo si registraste una única variante o si deseas unificar todas bajo este mismo color/talla.
+                            <i class="fa-solid fa-triangle-exclamation"></i> <strong>PRECAUCIÓN:</strong> Modificar la variante o el tamaño/peso sobreescribirá esos valores para todas las existencias actuales de esta referencia. Úsalo con cuidado.
                         </p>
                     </div>
 
                     <div class="form-group">
-                        <label for="edit-shoe-color">Color:</label>
-                        <select id="edit-shoe-color" class="modern-input">
-                            <option value="">Mantener Color Actual</option>
-                            <option value="BLANCO">BLANCO</option>
-                            <option value="NEGRO">NEGRO</option>
-                            <option value="AZUL">AZUL</option>
-                            <option value="ROJO">ROJO</option>
-                            <option value="GRIS">GRIS</option>
-                            <option value="CAFE">CAFÉ</option>
-                            <option value="BEIGE">BEIGE</option>
-                            <option value="AMARILLO">AMARILLO</option>
-                            <option value="VERDE">VERDE</option>
-                            <option value="ROSA">ROSA</option>
-                            <option value="MORADO">MORADO</option>
-                            <option value="NARANJA">NARANJA</option>
-                            <option value="MULTICOLOR">MULTICOLOR</option>
-                            <option value="SURTIDO">SURTIDO / VARIOS</option>
-                        </select>
+                        <label for="edit-shoe-color">Variante / Presentación:</label>
+                        <input type="text" id="edit-shoe-color" class="modern-input" placeholder="Mantener actual (ej: INTEGRAL, GENERAL)">
                     </div>
                     <div class="form-group">
-                        <label for="edit-shoe-size">Talla / Medida:</label>
-                        <select id="edit-shoe-size" class="modern-input">
-                            <option value="">Mantener Talla Actual</option>
-                            <option value="18">18</option>
-                            <option value="19">19</option>
-                            <option value="20">20</option>
-                            <option value="21">21</option>
-                            <option value="22">22</option>
-                            <option value="23">23</option>
-                            <option value="24">24</option>
-                            <option value="25">25</option>
-                            <option value="26">26</option>
-                            <option value="27">27</option>
-                            <option value="28">28</option>
-                            <option value="29">29</option>
-                            <option value="30">30</option>
-                            <option value="31">31</option>
-                            <option value="32">32</option>
-                            <option value="33">33</option>
-                            <option value="34">34</option>
-                            <option value="35">35</option>
-                            <option value="36">36</option>
-                            <option value="37">37</option>
-                            <option value="38">38</option>
-                            <option value="39">39</option>
-                            <option value="40">40</option>
-                            <option value="41">41</option>
-                            <option value="42">42</option>
-                            <option value="43">43</option>
-                            <option value="44">44</option>
-                            <option value="45">45</option>
-                            <option value="UNICA">ÚNICA</option>
+                        <label for="edit-shoe-size">Tamaño / Contenido / Peso:</label>
+                        <input type="text" id="edit-shoe-size" class="modern-input" placeholder="Mantener actual (ej: 500G, UNICA)">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-unit">Unidad de Medida:</label>
+                        <select id="edit-shoe-unit" class="modern-input">
+                            <option value="">Mantener actual</option>
+                            <option value="1">UND (Unidades)</option>
+                            <option value="2">GR (Gramos)</option>
+                            <option value="3">ML (Mililitros)</option>
+                            <option value="4">KG (Kilogramos)</option>
+                            <option value="5">LT (Litros)</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1494,12 +1748,23 @@
                 <input type="hidden" id="supplier-id">
                 <div class="form-grid">
                     <div class="form-group">
-                        <label for="supplier-nit">NIT:</label>
-                        <input type="text" id="supplier-nit" required placeholder="Ej: 900123456-1">
+                        <label for="supplier-type">Tipo de Persona:</label>
+                        <select id="supplier-type">
+                            <option value="JURIDICA" selected>Jurídica</option>
+                            <option value="NATURAL">Natural</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-nit">NIT / Cédula y DV:</label>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <input type="text" id="supplier-nit" required placeholder="Ej: 900123456" style="flex: 1;">
+                            <span style="color: var(--text-muted); font-weight: bold;">-</span>
+                            <input type="text" id="supplier-dv" required placeholder="0" maxlength="1" style="width: 40px; text-align: center;">
+                        </div>
                     </div>
                     <div class="form-group col-span-2">
                         <label for="supplier-name">Razón Social:</label>
-                        <input type="text" id="supplier-name" required placeholder="Ej: CALZADO BUCARAMANGA SAS">
+                        <input type="text" id="supplier-name" required placeholder="Ej: DISTRIBUIDORA DE ALIMENTOS SAS">
                     </div>
                     <div class="form-group">
                         <label for="supplier-phone">Teléfono:</label>
@@ -1507,9 +1772,9 @@
                     </div>
                     <div class="form-group">
                         <label for="supplier-email">Email:</label>
-                        <input type="email" id="supplier-email" placeholder="Ej: proveedores@calzado.com">
+                        <input type="email" id="supplier-email" placeholder="Ej: proveedores@alimentos.com">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group col-span-2">
                         <label for="supplier-address">Dirección:</label>
                         <input type="text" id="supplier-address" placeholder="Ej: Carrera 15 #50-10">
                     </div>
@@ -1555,6 +1820,43 @@
                     <div class="form-group">
                         <label for="supplier-leadtime">Lead Time (Días de entrega):</label>
                         <input type="number" id="supplier-leadtime" value="3" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-regimen">Régimen Fiscal:</label>
+                        <select id="supplier-regimen">
+                            <option value="NO RESPONSABLE" selected>No Responsable de IVA</option>
+                            <option value="RESPONSABLE">Responsable de IVA</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-payment-term">Condición de Pago:</label>
+                        <select id="supplier-payment-term">
+                            <option value="CONTADO" selected>Contado</option>
+                            <option value="15_DIAS">Crédito 15 días</option>
+                            <option value="30_DIAS">Crédito 30 días</option>
+                            <option value="45_DIAS">Crédito 45 días</option>
+                            <option value="60_DIAS">Crédito 60 días</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-span-2" style="border-top: 1px solid var(--border-color); margin-top: 10px; padding-top: 10px;">
+                        <h4 style="font-size: 13px; font-weight: 600; color: var(--primary); margin-bottom: 10px;"><i class="fa-solid fa-building-columns"></i> Información de Pago (Tesorería)</h4>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="supplier-bank-name">Nombre del Banco:</label>
+                        <input type="text" id="supplier-bank-name" placeholder="Ej: BANCOLOMBIA">
+                    </div>
+                    <div class="form-group">
+                        <label for="supplier-bank-account-type">Tipo de Cuenta:</label>
+                        <select id="supplier-bank-account-type">
+                            <option value="AHORROS" selected>Ahorros</option>
+                            <option value="CORRIENTE">Corriente</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label for="supplier-bank-account-number">Número de Cuenta Bancaria:</label>
+                        <input type="text" id="supplier-bank-account-number" placeholder="Ej: 12345678901">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -1716,11 +2018,11 @@
                                 <select id="po-item-ref" style="width: 100%; margin: 0; padding: 6px;"></select>
                             </div>
                             <div>
-                                <label for="po-item-color">Color:</label>
+                                <label for="po-item-color">Variante / Presentación:</label>
                                 <select id="po-item-color" style="width: 100%; margin: 0; padding: 6px;"></select>
                             </div>
                             <div>
-                                <label for="po-item-size">Talla:</label>
+                                <label for="po-item-size">Tamaño / Contenido:</label>
                                 <select id="po-item-size" style="width: 100%; margin: 0; padding: 6px;"></select>
                             </div>
                         </div>
@@ -1742,7 +2044,7 @@
                             <table class="app-table">
                                 <thead>
                                     <tr>
-                                        <th>Zapato</th>
+                                        <th>Ítem</th>
                                         <th>Cant.</th>
                                         <th>Precio Unit.</th>
                                         <th>Total</th>
@@ -1791,7 +2093,7 @@
                 <table class="app-table">
                     <thead>
                         <tr>
-                            <th>Zapato</th>
+                            <th>Ítem</th>
                             <th>SKU</th>
                             <th style=\"text-align: right;\">Cantidades</th>
                             <th style="text-align: right;">Costo Unit.</th>
@@ -1843,7 +2145,7 @@
                 <table class="app-table">
                     <thead>
                         <tr>
-                            <th>Zapato</th>
+                            <th>Ítem</th>
                             <th>SKU</th>
                             <th style="text-align: right;">Cant. Recibida</th>
                             <th style="text-align: right;">Costo Unit.</th>
@@ -1898,7 +2200,7 @@
                 <table class="app-table">
                     <thead>
                         <tr>
-                            <th>Zapato</th>
+                            <th>Ítem</th>
                             <th>SKU</th>
                             <th style="text-align: right;">Cantidad</th>
                             <th style="text-align: right;">Costo Unit.</th>
@@ -2021,8 +2323,8 @@
     <div id="login-screen" class="login-screen-overlay active">
         <div class="login-box">
             <div class="login-logo">
-                <i class="fa-solid fa-shoe-prints logo-icon"></i>
-                <h2>JFStore</h2>
+                <i class="fa-solid fa-apple-whole logo-icon" style="color: var(--primary);"></i>
+                <h2>Gema ERP</h2>
                 <span>ACCESO AL SISTEMA</span>
             </div>
             <form id="form-login">

@@ -76,7 +76,7 @@
 
 ### Comandos para Retomar
 ```powershell
-cd C:\Users\LENOVO\Desktop\APIShoes
+cd C:\Users\LENOVO\Desktop\GemaERP
 git status                    # Ver cambios pendientes
 python main.py                # Levantar servidor
 ```
@@ -202,3 +202,35 @@ python main.py                # Levantar servidor
 ### Estado al Cerrar
 - Las ramas de Git `main`, `dev`, y `dev-experimentos` han sido sincronizadas al commit más reciente.
 - Sistema a prueba de balas en ciberseguridad transaccional e integridad matemática de la base de datos bajo ataque concurrente.
+
+---
+
+## Sesion 8 — 19 Julio 2026 (Actual)
+
+### Mejoras Funcionales, Limpieza de Base de Datos y Unificación de Módulos (Subtabs)
+- **Limpieza de Transacciones de Base de Datos (Listo para Producción)**:
+  - Se eliminó todo el historial transaccional de la base de datos SQLite (`gemaerp.db`), incluyendo ventas, compras, nómina, movimientos de inventario y comandas de restaurante.
+  - Se mantuvieron las semillas maestras (cuentas PUC, turnos de caja, bodegas) y clientes anónimos requeridos (`CONSUMIDOR FINAL` NIT `222222222222` y `CLIENTES VARIOS` NIT `999999999`).
+  - Se reiniciaron las secuencias de base de datos (`sqlite_sequence`) y contadores consecutivos para iniciar desde `1`.
+- **Migración a Unidades Gastronómicas (Gramos y Millilitros)**:
+  - Se migraron los insumos clave (Harina de Trigo, Azúcar Refinada a `GR` y Leche Entera a `ML`), reescalando sus inventarios físicos y costos promedio ponderados correspondientes para evitar decimales incómodos en la formulación de recetas.
+- **Campos Tributarios y Bancarios en Proveedores**:
+  - Se implementó la selección de Tipo de Persona (Natural/Jurídica), DV (Dígito de Verificación), Régimen Fiscal, Condición de Pago y datos bancarios de tesorería (Banco, Tipo y Número de Cuenta) tanto en backend como frontend.
+- **Unificación de Módulos (Diseño SPA por Pestañas Secundarias)**:
+  - **POS (Punto de Venta)**: Agrupación de Facturación POS, Toma Pedidos (Tablet), Cocina KDS y Clientes bajo pestañas internas del POS, removiendo los accesos directos independientes de la barra lateral.
+  - **Stock y Existencias**: Agrupación de Inventario Actual, Ajustes Stock, Traslados y Reportes bajo pestañas internas, removiendo los accesos directos redundantes.
+  - **Maestro de Items**: Agrupación de Lista de Items y Recetas & Cocina (Fórmulas e Iniciar Producción) bajo pestañas internas del Maestro.
+  - **Configuración**: Agrupación de Datos de la Sede y Asesores & Acceso bajo pestañas internas de Configuración.
+- **Análisis de Adaptabilidad Móvil**:
+  - Se realizó una investigación robusta en la web sobre patrones adaptativos en ERPs (SAP Fiori, NetSuite, Dynamics 365, Odoo) y se identificaron los 6 principales gaps de UX móvil en GemaERP, documentando soluciones de CSS y JS en `mobile_erp_analysis.md`.
+
+### Archivos Modificados
+- `frontend/index.html`: Estructura unificada de sub-pestañas internas en POS, Stock, Maestro y Configuración, incremento de versión de hojas de estilo.
+- `frontend/app.js`: Manejo dinámico de clics de subtabs, recarga reactiva de datos al navegar desde la barra lateral, limpieza de RBAC para pestañas consolidadas.
+- `frontend/styles.css`: Clases de visualización y animación para sub-panes.
+- `mobile_erp_analysis.md`: Reporte de adaptabilidad móvil y blueprints.
+- `task.md`: Registro de tareas con lista de pendientes de responsividad móvil.
+
+### Estado al Cerrar
+- El sistema de comanderos, KDS, inventarios y administración de GemaERP se encuentra 100% unificado en una experiencia Single Page Application limpia y optimizada.
+- El servidor de desarrollo y la base de datos se encuentran activos y validados sin errores de backend.

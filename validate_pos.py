@@ -6,7 +6,7 @@ client = TestClient(app)
 
 def cleanup_database():
     import sqlite3
-    conn = sqlite3.connect("database/apishoes.db")
+    conn = sqlite3.connect("database/gemaerp.db")
     cursor = conn.cursor()
     try:
         # Encontrar ID de producto de prueba
@@ -49,7 +49,7 @@ def run_tests():
     print("=== LIMPIANDO DATOS ANTERIORES ===")
     cleanup_database()
     
-    print("\n=== INICIANDO VALIDACIÓN INTERNA DE APIShoes (FastAPI TestClient) ===")
+    print("\n=== INICIANDO VALIDACIÓN INTERNA DE GemaERP (FastAPI TestClient) ===")
     
     # 1. Probar Root
     response = client.get("/api/status")
@@ -78,7 +78,7 @@ def run_tests():
     new_shoe = {
         "sku": "7709998887771",
         "referencia": "SHOE-TEST-01",
-        "nombre": "TENIS CORREDOR APIShoes",
+        "nombre": "TENIS CORREDOR GemaERP",
         "descripcion": "TENIS DE PRUEBA PARA VALIDACION",
         "color": "NEGRO",
         "talla": "42",

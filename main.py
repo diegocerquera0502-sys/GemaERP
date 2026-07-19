@@ -40,7 +40,7 @@ app.add_middleware(
 
 # Inicializar Base de Datos e Inyectar Esquema
 db_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "database")
-db_path = os.path.join(db_dir, "apishoes.db")
+db_path = os.path.join(db_dir, "gemaerp.db")
 schema_path = os.path.join(db_dir, "schema_v1.sql")
 
 if not os.path.exists(db_dir):
@@ -57,13 +57,17 @@ supplier_logic = SupplierLogic(db)
 po_logic = PurchaseOrderLogic(db)
 user_logic = UserLogic(db)
 payroll_logic = PayrollLogic(db)
+from apps.inventarios.production_logic import ProductionLogic
+prod_logic = ProductionLogic(db)
+from apps.ventas.table_orders_logic import TableOrdersLogic
+table_orders_logic = TableOrdersLogic(db)
 
 
 # =====================================================================
 # CONFIGURACIÓN DE SEGURIDAD (JWT y Hashing)
 # =====================================================================
 import os
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "APISHOES_SECRET_JWT_KEY_2026")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "GEMAERP_SECRET_JWT_KEY_2026")
 ALGORITHM = "HS256"
 
 def hash_password(password: str) -> str:
@@ -139,7 +143,7 @@ class ItemCreate(BaseModel):
     descripcion: Optional[str] = None
     color: str  # ext_1 en la base de datos
     talla: str  # ext_2 en la base de datos
-    linea: Optional[str] = "ZAPATOS"
+    linea: Optional[str] = "GENERAL"
     sub_linea: Optional[str] = "GENERAL"
     id_categoria: Optional[int] = 1
     id_unidad: Optional[int] = 1
@@ -148,18 +152,21 @@ class ItemCreate(BaseModel):
     costo_promedio: Optional[float] = 0.0
     punto_reorden: Optional[int] = 5
     imagen: Optional[str] = "/uploads/default_shoe.png"
+    tipo_item: Optional[str] = "PRODUCTO"
 
 class ItemUpdate(BaseModel):
     nombre: str
-    linea: Optional[str] = "ZAPATOS"
+    linea: Optional[str] = "GENERAL"
     sub_linea: Optional[str] = "GENERAL"
     precio_venta: float
     imagen: Optional[str] = None
     color: Optional[str] = None
     talla: Optional[str] = None
     costo_promedio: Optional[float] = None
+    tipo_item: Optional[str] = None
     porcentaje_iva: Optional[float] = None
     punto_reorden: Optional[int] = None
+    id_unidad: Optional[int] = None
 
 # --- MODELOS CAJA Y DEVOLUCIONES ---
 class CajaAbrir(BaseModel):
@@ -301,6 +308,7 @@ class SaleCreate(BaseModel):
     abono_puntos: Optional[float] = 0.0
     items: List[SaleItem]
     observaciones: Optional[str] = None
+    id_pedido_mesa: Optional[int] = None
 
 class CustomerCreate(BaseModel):
     nit: str
@@ -318,6 +326,13 @@ class SupplierCreate(BaseModel):
     direccion: Optional[str] = ""
     ciudad: Optional[str] = "BOGOTA"
     lead_time_dias: Optional[int] = 0
+    tipo_persona: Optional[str] = "JURIDICA"
+    digito_verificacion: Optional[str] = "0"
+    regimen_fiscal: Optional[str] = "NO RESPONSABLE"
+    condicion_pago: Optional[str] = "CONTADO"
+    banco_nombre: Optional[str] = ""
+    banco_tipo_cuenta: Optional[str] = "AHORROS"
+    banco_numero_cuenta: Optional[str] = ""
 
 class ConteoInventarioCreate(BaseModel):
     id_bodega: int = 1
@@ -331,6 +346,43 @@ class ConteoDetalleUpdate(BaseModel):
 class ConteoUpdateRequest(BaseModel):
     detalles: List[ConteoDetalleUpdate]
 
+class FormulaDetalleCreate(BaseModel):
+    id_insumo: int
+    cantidad_teorica: float
+    porcentaje_merma_insumo: Optional[float] = 0.00
+
+class FormulaCreate(BaseModel):
+    id_producto_terminado: int
+    nombre: str
+    instrucciones: Optional[str] = ""
+    detalles: List[FormulaDetalleCreate]
+
+class ProductionOrderCreate(BaseModel):
+    id_producto: int
+    cantidad_a_producir: float
+    costo_mano_obra: Optional[float] = 0.00
+    observaciones: Optional[str] = ""
+
+class ProductionOrderProcess(BaseModel):
+    consumos_reales: Optional[dict] = None
+
+class TableOrderDetailCreate(BaseModel):
+    id_producto: int
+    cantidad: float
+    precio_unitario: float
+    notas: Optional[str] = ""
+
+class TableOrderCreate(BaseModel):
+    mesa: str
+    items: List[TableOrderDetailCreate]
+    observaciones: Optional[str] = ""
+
+class TableOrderStateUpdate(BaseModel):
+    estado: str
+
+class TableOrderItemStateUpdate(BaseModel):
+    estado_item: str
+
 # =====================================================================
 # ENDPOINTS
 # =====================================================================
@@ -338,7 +390,7 @@ class ConteoUpdateRequest(BaseModel):
 @app.get("/api/status", tags=["General"])
 def root():
     return {
-        "app": "APIShoes Backend",
+        "app": "GemaERP Backend",
         "status": "online",
         "version": "1.0.0"
     }
@@ -477,7 +529,7 @@ def registrar_usuario(new_user: UserCreate, current_user: dict = Depends(require
 
 @app.get("/productos", tags=["Inventario"])
 def obtener_productos():
-    """Obtiene el listado completo de zapatos."""
+    """Obtiene el listado completo de productos."""
     try:
         prods = inv_logic.obtener_lista_productos()
         # Mapeo de ext_1 y ext_2 a color y talla
@@ -496,6 +548,9 @@ def obtener_productos():
                 "sub_linea": r[11] if len(r) > 11 else "GENERAL",
                 "imagen": r[12] if len(r) > 12 else "/uploads/default_shoe.png",
                 "activo": bool(r[13]) if len(r) > 13 else True,
+                "tipo_item": r[14] if len(r) > 14 else "PRODUCTO",
+                "id_unidad": r[15] if len(r) > 15 else 1,
+                "unidad_medida": r[16] if len(r) > 16 and r[16] else "UND",
                 "stock_actual": 0 # Se calcula abajo
             })
             
@@ -518,9 +573,11 @@ def obtener_matriz_productos():
         cursor = conn.cursor()
         cursor.execute("""
             SELECT p.referencia, p.nombre, p.linea, p.sub_linea, p.precio_venta, p.imagen,
-                   SUM(COALESCE(e.cantidad, 0)) as total_stock, MAX(p.sku) as sku
+                   SUM(COALESCE(e.cantidad, 0)) as total_stock, MAX(p.sku) as sku,
+                   MAX(u.abreviacion) as unidad_medida
             FROM productos p
             LEFT JOIN existencias e ON p.id = e.id_producto AND e.id_bodega = 1
+            LEFT JOIN unidades_medida u ON p.id_unidad = u.id
             WHERE p.activo = 1
             GROUP BY p.referencia, p.nombre, p.linea, p.sub_linea, p.precio_venta, p.imagen
         """)
@@ -559,6 +616,7 @@ def obtener_matriz_productos():
                 "imagen": r[5] or "/uploads/default_shoe.png",
                 "total_stock": r[6],
                 "sku": r[7],
+                "unidad_medida": r[8] if len(r) > 8 and r[8] else "UND",
                 "variantes": variants_map.get(ref, [])
             })
         return formatted
@@ -599,7 +657,8 @@ def crear_producto(item: ItemCreate):
             punto_reorden=item.punto_reorden,
             porcentaje_iva=item.porcentaje_iva,
             id_usuario=1,
-            imagen=item.imagen or "/uploads/default_shoe.png"
+            imagen=item.imagen or "/uploads/default_shoe.png",
+            tipo_item=item.tipo_item.upper() if item.tipo_item else "PRODUCTO"
         )
         if not ok:
             raise HTTPException(status_code=400, detail=msg)
@@ -640,7 +699,7 @@ def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_use
             
         params = [
             item.nombre.upper(),
-            item.linea.upper() if item.linea else "ZAPATOS",
+            item.linea.upper() if item.linea else "GENERAL",
             item.sub_linea.upper() if item.sub_linea else "GENERAL",
             item.precio_venta
         ]
@@ -673,6 +732,14 @@ def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_use
         if item.punto_reorden is not None:
             query += ", punto_reorden = ?"
             params.append(item.punto_reorden)
+            
+        if item.tipo_item:
+            query += ", tipo_item = ?"
+            params.append(item.tipo_item.upper())
+            
+        if item.id_unidad is not None:
+            query += ", id_unidad = ?"
+            params.append(item.id_unidad)
             
         query += " WHERE referencia = ?"
         params.append(referencia)
@@ -846,6 +913,9 @@ def registrar_venta(venta: SaleCreate, current_user: dict = Depends(get_current_
         
         if not success:
             raise HTTPException(status_code=400, detail=res)
+            
+        if success and venta.id_pedido_mesa:
+            table_orders_logic.marcar_pedido_facturado(venta.id_pedido_mesa)
             
         # 4. Si fue un pago PARCIAL y tiene abono inicial, procesar abono inmediatamente
         if venta.medio_pago == 'PARCIAL' and venta.abono_inicial > 0:
@@ -1095,6 +1165,15 @@ def obtener_proveedores():
                 "porcentaje_reteiva":    r[7],
                 "porcentaje_reteica":    r[8],
                 "activo":                bool(r[9]) if len(r) > 9 else True,
+                "email":                 r[10] if len(r) > 10 else "",
+                "direccion":             r[11] if len(r) > 11 else "",
+                "tipo_persona":          r[12] if len(r) > 12 else "JURIDICA",
+                "digito_verificacion":   r[13] if len(r) > 13 else "0",
+                "regimen_fiscal":        r[14] if len(r) > 14 else "NO RESPONSABLE",
+                "condicion_pago":        r[15] if len(r) > 15 else "CONTADO",
+                "banco_nombre":          r[16] if len(r) > 16 else "",
+                "banco_tipo_cuenta":     r[17] if len(r) > 17 else "AHORROS",
+                "banco_numero_cuenta":   r[18] if len(r) > 18 else "",
             })
         return formatted
     except Exception as e:
@@ -1114,7 +1193,14 @@ def registrar_proveedor(prov: SupplierCreate, current_user: dict = Depends(requi
         direccion=prov.direccion.upper(),
         ciudad=prov.ciudad.upper(),
         lead_time=prov.lead_time_dias,
-        id_usuario=current_user["id"]
+        id_usuario=current_user["id"],
+        tipo_persona=prov.tipo_persona.upper(),
+        digito_verificacion=prov.digito_verificacion,
+        regimen_fiscal=prov.regimen_fiscal.upper(),
+        condicion_pago=prov.condicion_pago,
+        banco_nombre=prov.banco_nombre.upper() if prov.banco_nombre else None,
+        banco_tipo_cuenta=prov.banco_tipo_cuenta.upper() if prov.banco_tipo_cuenta else "AHORROS",
+        banco_numero_cuenta=prov.banco_numero_cuenta if prov.banco_numero_cuenta else None
     )
     if not ok:
         raise HTTPException(status_code=400, detail=msg)
@@ -1131,7 +1217,14 @@ def actualizar_proveedor(id: int, prov: SupplierCreate, current_user: dict = Dep
         "email": prov.email,
         "direccion": prov.direccion.upper(),
         "ciudad": prov.ciudad.upper(),
-        "lead_time_dias": prov.lead_time_dias
+        "lead_time_dias": prov.lead_time_dias,
+        "tipo_persona": prov.tipo_persona.upper(),
+        "digito_verificacion": prov.digito_verificacion,
+        "regimen_fiscal": prov.regimen_fiscal.upper(),
+        "condicion_pago": prov.condicion_pago,
+        "banco_nombre": prov.banco_nombre.upper() if prov.banco_nombre else None,
+        "banco_tipo_cuenta": prov.banco_tipo_cuenta.upper() if prov.banco_tipo_cuenta else "AHORROS",
+        "banco_numero_cuenta": prov.banco_numero_cuenta if prov.banco_numero_cuenta else None
     }
     ok, msg = supplier_logic.actualizar_proveedor(id, data, id_usuario=current_user["id"])
     if not ok:
@@ -1193,7 +1286,7 @@ def obtener_caracteristicas():
 
 @app.get("/reportes/dashboard", tags=["Reportes"])
 def dashboard_reportes():
-    """Genera consolidados de ventas de hoy, stock de zapatos y facturas emitidas."""
+    """Genera consolidados de ventas de hoy, stock de productos y facturas emitidas."""
     try:
         fecha_hoy = datetime.date.today().strftime("%Y-%m-%d")
         
@@ -1922,11 +2015,200 @@ def liquidar_y_contabilizar_nomina(id: int, current_user: dict = Depends(require
     return {"success": True, "message": msg}
 
 
+# --- RECETAS Y PRODUCCIÓN ---
+
+@app.post("/formulas", tags=["Producción"])
+def crear_formula(data: FormulaCreate, current_user: dict = Depends(require_admin)):
+    detalles = [
+        {
+            "id_insumo": d.id_insumo,
+            "cantidad_teorica": d.cantidad_teorica,
+            "porcentaje_merma_insumo": d.porcentaje_merma_insumo
+        }
+        for d in data.detalles
+    ]
+    success, msg = prod_logic.crear_formula(
+        data.id_producto_terminado,
+        data.nombre,
+        data.instrucciones,
+        detalles
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.get("/formulas", tags=["Producción"])
+def obtener_formulas(current_user: dict = Depends(get_current_user_from_token)):
+    raw = prod_logic.obtener_formulas()
+    return [
+        {
+            "id": r[0],
+            "id_producto_terminado": r[1],
+            "nombre": r[2],
+            "instrucciones": r[3],
+            "activo": r[4],
+            "producto_nombre": r[5],
+            "sku": r[6]
+        }
+        for r in raw
+    ]
+
+@app.get("/formulas/producto/{id_prod}", tags=["Producción"])
+def obtener_formula_por_producto(id_prod: int, current_user: dict = Depends(get_current_user_from_token)):
+    formula = prod_logic.obtener_formula_por_producto(id_prod)
+    if not formula:
+        raise HTTPException(status_code=404, detail="Receta no encontrada para este producto.")
+    return formula
+
+@app.get("/formulas/{id_formula}", tags=["Producción"])
+def obtener_formula_por_id(id_formula: int, current_user: dict = Depends(get_current_user_from_token)):
+    formula = prod_logic.obtener_formula_por_id(id_formula)
+    if not formula:
+        raise HTTPException(status_code=404, detail="Receta no encontrada.")
+    return formula
+
+@app.put("/formulas/{id_formula}", tags=["Producción"])
+def actualizar_formula(id_formula: int, data: FormulaCreate, current_user: dict = Depends(require_admin)):
+    detalles = [
+        {
+            "id_insumo": d.id_insumo,
+            "cantidad_teorica": d.cantidad_teorica,
+            "porcentaje_merma_insumo": d.porcentaje_merma_insumo
+        }
+        for d in data.detalles
+    ]
+    success, msg = prod_logic.actualizar_formula(
+        id_formula,
+        data.id_producto_terminado,
+        data.nombre,
+        data.instrucciones,
+        detalles
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.delete("/formulas/{id_formula}", tags=["Producción"])
+def eliminar_formula(id_formula: int, current_user: dict = Depends(require_admin)):
+    success, msg = prod_logic.eliminar_formula(id_formula)
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.post("/produccion/ordenes", tags=["Producción"])
+def crear_orden_produccion(data: ProductionOrderCreate, current_user: dict = Depends(get_current_user_from_token)):
+    success, msg = prod_logic.crear_orden_produccion(
+        data.id_producto,
+        data.cantidad_a_producir,
+        data.costo_mano_obra,
+        data.observaciones,
+        id_usuario=current_user["id"]
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.get("/produccion/ordenes", tags=["Producción"])
+def obtener_ordenes_produccion(current_user: dict = Depends(get_current_user_from_token)):
+    raw = prod_logic.obtener_ordenes_produccion()
+    return [
+        {
+            "id": r[0],
+            "id_producto": r[1],
+            "cantidad_a_producir": r[2],
+            "costo_total_insumos": float(r[3] or 0.00),
+            "costo_mano_obra": float(r[4] or 0.00),
+            "costo_total": float(r[5] or 0.00),
+            "estado": r[6],
+            "observaciones": r[7],
+            "fecha_creacion": str(r[8]),
+            "fecha_completado": str(r[9]) if r[9] else None,
+            "producto_nombre": r[10],
+            "sku": r[11]
+        }
+        for r in raw
+    ]
+
+@app.get("/produccion/ordenes/{id}", tags=["Producción"])
+def obtener_detalle_orden_produccion(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    det = prod_logic.obtener_detalle_orden_produccion(id)
+    if not det:
+        raise HTTPException(status_code=404, detail="Orden de producción no encontrada.")
+    return det
+
+@app.post("/produccion/ordenes/{id}/procesar", tags=["Producción"])
+def procesar_orden_produccion(id: int, data: ProductionOrderProcess, current_user: dict = Depends(require_admin)):
+    success, msg = prod_logic.procesar_orden_produccion(
+        id,
+        consumos_reales=data.consumos_reales,
+        id_usuario=current_user["id"]
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.post("/produccion/ordenes/{id}/anular", tags=["Producción"])
+def anular_orden_produccion(id: int, current_user: dict = Depends(require_admin)):
+    success, msg = prod_logic.anular_orden_produccion(id, id_usuario=current_user["id"])
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+
+# --- PEDIDOS DE MESA / RESTAURANTE ---
+
+@app.post("/pedidos/mesas", tags=["Restaurante"])
+def crear_pedido_mesa(data: TableOrderCreate, current_user: dict = Depends(get_current_user_from_token)):
+    items = [
+        {
+            "id_producto": item.id_producto,
+            "cantidad": item.cantidad,
+            "precio_unitario": item.precio_unitario,
+            "notas": item.notas
+        }
+        for item in data.items
+    ]
+    success, msg = table_orders_logic.crear_pedido_mesa(
+        data.mesa,
+        id_usuario=current_user["id"],
+        items=items,
+        observaciones=data.observaciones
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.get("/pedidos/mesas/activos", tags=["Restaurante"])
+def obtener_pedidos_activos(current_user: dict = Depends(get_current_user_from_token)):
+    return table_orders_logic.obtener_pedidos_activos()
+
+@app.get("/pedidos/mesas/{id}", tags=["Restaurante"])
+def obtener_detalle_pedido(id: int, current_user: dict = Depends(get_current_user_from_token)):
+    res = table_orders_logic.obtener_detalle_pedido(id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Pedido de mesa no encontrado.")
+    return res
+
+@app.post("/pedidos/mesas/{id}/estado", tags=["Restaurante"])
+def actualizar_estado_pedido(id: int, data: TableOrderStateUpdate, current_user: dict = Depends(get_current_user_from_token)):
+    success, msg = table_orders_logic.actualizar_estado_pedido(id, data.estado)
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+@app.post("/pedidos/mesas/{id}/items/{id_item}/estado", tags=["Restaurante"])
+def actualizar_estado_item(id: int, id_item: int, data: TableOrderItemStateUpdate, current_user: dict = Depends(get_current_user_from_token)):
+    success, msg = table_orders_logic.actualizar_estado_item(id, id_item, data.estado_item)
+    if not success:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"success": True, "message": msg}
+
+
 # Servir archivos estáticos del frontend en la raíz
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=False)
+    uvicorn.run("main:app", host="127.0.0.1", port=8001, reload=True)
 
 # Trigger reload

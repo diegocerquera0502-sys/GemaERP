@@ -13,7 +13,7 @@ SEP = "-" * 65
 
 
 def stock_en_db(id_producto):
-    conn = sqlite3.connect("database/apishoes.db")
+    conn = sqlite3.connect("database/gemaerp.db")
     cur = conn.cursor()
     cur.execute(
         "SELECT COALESCE(cantidad,0) FROM existencias WHERE id_producto=? AND id_bodega=1",
@@ -25,7 +25,7 @@ def stock_en_db(id_producto):
 
 
 def cleanup():
-    conn = sqlite3.connect("database/apishoes.db")
+    conn = sqlite3.connect("database/gemaerp.db")
     cur = conn.cursor()
     try:
         cur.execute("SELECT id FROM proveedores WHERE nit=?", ("900TEST001",))

@@ -820,3 +820,81 @@ CREATE INDEX IF NOT EXISTS idx_ventas_fecha ON ventas(fecha_venta);
 CREATE INDEX IF NOT EXISTS idx_ventas_cliente ON ventas(id_cliente);
 CREATE INDEX IF NOT EXISTS idx_kardex_producto_fecha ON kardex(id_producto, fecha);
 CREATE INDEX IF NOT EXISTS idx_clientes_nit ON clientes(nit);
+
+-- 35. Módulo de Producción y Transformación (Fórmulas / Recetas)
+CREATE TABLE IF NOT EXISTS formulas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_producto_terminado INTEGER NOT NULL,
+    nombre TEXT NOT NULL,
+    porcentaje_merma_global DECIMAL(5,2) DEFAULT 0.00,
+    instrucciones TEXT,
+    activo BOOLEAN DEFAULT 1,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_producto_terminado) REFERENCES productos(id)
+);
+
+CREATE TABLE IF NOT EXISTS formulas_detalle (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_formula INTEGER NOT NULL,
+    id_insumo INTEGER NOT NULL,
+    cantidad_teorica DECIMAL(18,4) NOT NULL, -- cantidad en unidad de medida (ej: 0.25 kg)
+    porcentaje_merma_insumo DECIMAL(5,2) DEFAULT 0.00,
+    FOREIGN KEY (id_formula) REFERENCES formulas(id),
+    FOREIGN KEY (id_insumo) REFERENCES productos(id)
+);
+
+CREATE TABLE IF NOT EXISTS ordenes_produccion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_producto INTEGER NOT NULL, -- Producto terminado a fabricar
+    cantidad_a_producir DECIMAL(18,2) NOT NULL,
+    costo_total_insumos DECIMAL(18,2) DEFAULT 0.00,
+    costo_mano_obra DECIMAL(18,2) DEFAULT 0.00,
+    costo_total DECIMAL(18,2) DEFAULT 0.00,
+    estado TEXT DEFAULT 'ELABORACION', -- ELABORACION, COMPLETADA, ANULADA
+    observaciones TEXT,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_completado TIMESTAMP,
+    id_usuario_crea INTEGER DEFAULT 1,
+    FOREIGN KEY (id_producto) REFERENCES productos(id)
+);
+
+CREATE TABLE IF NOT EXISTS ordenes_produccion_insumos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_orden INTEGER NOT NULL,
+    id_insumo INTEGER NOT NULL,
+    cantidad_teorica DECIMAL(18,4) NOT NULL,
+    cantidad_real DECIMAL(18,4) NOT NULL,
+    costo_unitario DECIMAL(18,2) DEFAULT 0.00,
+    FOREIGN KEY (id_orden) REFERENCES ordenes_produccion(id),
+    FOREIGN KEY (id_insumo) REFERENCES productos(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_formulas_producto ON formulas(id_producto_terminado);
+CREATE INDEX IF NOT EXISTS idx_ordenes_produccion_producto ON ordenes_produccion(id_producto);
+
+CREATE TABLE IF NOT EXISTS pedidos_mesas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mesa TEXT NOT NULL,
+    estado TEXT CHECK(estado IN ('PENDIENTE', 'PREPARANDO', 'LISTO', 'ENTREGADO', 'FACTURADO', 'ANULADO')) DEFAULT 'PENDIENTE',
+    id_usuario INTEGER NOT NULL,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    total DECIMAL(18,2) DEFAULT 0.00,
+    observaciones TEXT,
+    FOREIGN KEY (id_usuario) REFERENCES usuarios(id)
+);
+
+CREATE TABLE IF NOT EXISTS pedidos_mesas_detalle (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_pedido INTEGER NOT NULL,
+    id_producto INTEGER NOT NULL,
+    cantidad DECIMAL(18,2) NOT NULL,
+    precio_unitario DECIMAL(18,2) NOT NULL,
+    estado_item TEXT CHECK(estado_item IN ('PENDIENTE', 'PREPARANDO', 'LISTO', 'ENTREGADO')) DEFAULT 'PENDIENTE',
+    notas TEXT,
+    FOREIGN KEY (id_pedido) REFERENCES pedidos_mesas(id),
+    FOREIGN KEY (id_producto) REFERENCES productos(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pedidos_mesas_estado ON pedidos_mesas(estado);
+
+

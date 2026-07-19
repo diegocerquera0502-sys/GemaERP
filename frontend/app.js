@@ -22,12 +22,14 @@ document.addEventListener('input', function (e) {
 });
 
 // =====================================================================
-// LÓGICA DE CLIENTE WEB - APIShoes
-// Conexión con FastAPI Backend (http://127.0.0.1:8000)
+// LÓGICA DE CLIENTE WEB - GemaERP
+// Conexión con FastAPI Backend (http://127.0.0.1:8001)
 // =====================================================================
 
-const API_URL = 'http://127.0.0.1:8000';
+const API_URL = 'http://127.0.0.1:8001';
 let matrixProducts = [];
+let editingRecipeId = null;
+let allSuppliers = [];
 
 // IndexedDB Wrapper
 const dbName = 'JFS_OfflineDB';
@@ -126,7 +128,7 @@ async function syncProductsFromServer() {
     console.log("Iniciando syncProductsFromServer...");
     showToast('Sincronizando catálogo con el servidor...', 'info');
     try {
-        const token = localStorage.getItem('apishoes_token');
+        const token = localStorage.getItem('gemaerp_token');
         const headers = { 'Authorization': `Bearer ${token}` };
         const response = await fetch(`${API_URL}/productos`, { headers });
         if (!response.ok) throw new Error("Error fetching products");
@@ -145,6 +147,7 @@ async function syncProductsFromServer() {
 // VARIABLES DE ESTADO
 let products = [];
 let cart = [];
+let loadedTableOrderId = null;
 let selectedPaymentMethod = 'EFECTIVO';
 let poLines = [];
 let adjLines = [];
@@ -200,7 +203,7 @@ function setOfflineStatus() {
 
 // GESTIÓN DE TOKEN Y PETICIONES AUTENTICADAS
 function getAuthHeaders() {
-    const token = localStorage.getItem('apishoes_token');
+    const token = localStorage.getItem('gemaerp_token');
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 }
 
@@ -213,7 +216,7 @@ async function apiFetch(endpoint, options = {}) {
     // Si estamos en MODO DEMO, simulamos un fallo de red para que el sistema 
     // recaiga en los datos de prueba (mock) y no intente conectarse al backend real 
     // que rechazaría el token falso y cerraría la sesión.
-    if (localStorage.getItem('apishoes_token') === 'mock_token_demo') {
+    if (localStorage.getItem('gemaerp_token') === 'mock_token_demo') {
         throw new Error("Modo Demo Activo - Simulación de desconexión.");
     }
     
@@ -231,16 +234,16 @@ async function apiFetch(endpoint, options = {}) {
 }
 
 function logout() {
-    localStorage.removeItem('apishoes_token');
-    localStorage.removeItem('apishoes_user');
+    localStorage.removeItem('gemaerp_token');
+    localStorage.removeItem('gemaerp_user');
     document.getElementById('login-screen').classList.add('active');
     cart = [];
     renderCart();
 }
 
 function checkLoginStatus() {
-    const token = localStorage.getItem('apishoes_token');
-    const userStr = localStorage.getItem('apishoes_user');
+    const token = localStorage.getItem('gemaerp_token');
+    const userStr = localStorage.getItem('gemaerp_user');
     
     if (!token || !userStr) {
         document.getElementById('login-screen').classList.add('active');
@@ -270,9 +273,9 @@ function applyRBAC(rol) {
         if (rol === 'ADMIN') {
             allowed = true;
         } else if (rol === 'OPERADOR') {
-            allowed = (tab === 'pos' || tab === 'inventario' || tab === 'clientes');
+            allowed = (tab === 'pos' || tab === 'inventario' || tab === 'recetas');
         } else if (rol === 'AUDITOR') {
-            allowed = (tab === 'pos' || tab === 'inventario' || tab === 'clientes' || tab === 'reportes');
+            allowed = (tab === 'pos' || tab === 'inventario' || tab === 'reportes' || tab === 'recetas');
         }
         item.style.display = allowed ? 'flex' : 'none';
     });
@@ -299,7 +302,7 @@ function applyRBAC(rol) {
 }
 
 function applyTableRBAC() {
-    const userStr = localStorage.getItem('apishoes_user');
+    const userStr = localStorage.getItem('gemaerp_user');
     if (!userStr) return;
     const user = JSON.parse(userStr);
     
@@ -321,7 +324,7 @@ async function initApp() {
                 loadInventoryMatrix();
     await loadCustomers();
     
-    const userStr = localStorage.getItem('apishoes_user');
+    const userStr = localStorage.getItem('gemaerp_user');
     if (userStr) {
         const user = JSON.parse(userStr);
         if (user.rol === 'ADMIN') {
@@ -329,6 +332,7 @@ async function initApp() {
             updateReports();
         }
         cargarEstadoCaja(user.id);
+        startKDSLivePolling();
     }
 }
 
@@ -348,15 +352,32 @@ function setupNavigation() {
             const targetTab = item.getAttribute('data-tab');
             document.getElementById(`tab-${targetTab}`).classList.add('active');
             
-            if (targetTab === 'inventario') {
+            if (targetTab === 'pos') {
+                const activeSub = document.querySelector('.pos-secondary-tabs .filter-btn.active')?.getAttribute('data-pos-subtab');
+                if (activeSub === 'tablet') {
+                    loadPedidosTabletTab();
+                } else if (activeSub === 'kds') {
+                    loadCocinaKDSTab();
+                } else if (activeSub === 'clientes') {
+                    loadCustomers();
+                }
+            } else if (targetTab === 'inventario') {
                 loadProducts();
                 loadInventoryMatrix();
+                if (document.getElementById('btn-show-inv-adjustments')?.classList.contains('active')) {
+                    loadAdjustments();
+                } else if (document.getElementById('btn-show-inv-traslados')?.classList.contains('active')) {
+                    loadTrasladosTab();
+                }
             } else if (targetTab === 'maestro') {
-                loadProducts().then(() => renderMaestroTable());
+                const activeSub = document.querySelector('.maestro-tabs .filter-btn.active')?.getAttribute('data-maestro-subtab');
+                if (activeSub === 'recetas') {
+                    loadRecetasTab();
+                } else {
+                    loadProducts().then(() => renderMaestroTable());
+                }
             } else if (targetTab === 'proveedores') {
                 loadSuppliers();
-            } else if (targetTab === 'clientes') {
-                loadCustomers();
             } else if (targetTab === 'reportes') {
                 updateReports();
             } else if (targetTab === 'ajustes') {
@@ -369,6 +390,98 @@ function setupNavigation() {
                 loadNominaTab();
             } else if (targetTab === 'configuracion') {
                 loadConfiguracionTab();
+                if (document.getElementById('subtab-config-usuarios').classList.contains('active')) {
+                    loadUsers();
+                }
+            } else if (targetTab === 'recetas') {
+                loadRecetasTab();
+            }
+        });
+    });
+
+    // Subtabs del POS
+    const posSubtabs = document.querySelectorAll('.pos-secondary-tabs .filter-btn');
+    const posSubtabPanes = document.querySelectorAll('.pos-subtab-pane');
+    posSubtabs.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            posSubtabs.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            posSubtabPanes.forEach(p => {
+                p.classList.remove('active');
+                p.style.display = 'none';
+            });
+
+            const targetSub = btn.getAttribute('data-pos-subtab');
+            const targetPane = document.getElementById(`subtab-pos-${targetSub}`);
+            if (targetPane) {
+                targetPane.classList.add('active');
+                targetPane.style.display = 'block';
+            }
+
+            if (targetSub === 'tablet') {
+                loadPedidosTabletTab();
+            } else if (targetSub === 'kds') {
+                loadCocinaKDSTab();
+            } else if (targetSub === 'clientes') {
+                loadCustomers();
+            }
+        });
+    });
+
+    // Subtabs de Configuración
+    const configSubtabs = document.querySelectorAll('.configuracion-tabs .filter-btn');
+    const configSubtabPanes = document.querySelectorAll('.config-subtab-pane');
+    configSubtabs.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            configSubtabs.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            configSubtabPanes.forEach(p => {
+                p.classList.remove('active');
+                p.style.display = 'none';
+            });
+
+            const targetSub = btn.getAttribute('data-config-subtab');
+            const targetPane = document.getElementById(`subtab-config-${targetSub}`);
+            if (targetPane) {
+                targetPane.classList.add('active');
+                targetPane.style.display = 'block';
+            }
+
+            if (targetSub === 'usuarios') {
+                loadUsers();
+            }
+        });
+    });
+
+    // Subtabs del Maestro
+    const maestroSubtabs = document.querySelectorAll('.maestro-tabs .filter-btn');
+    const maestroSubtabPanes = document.querySelectorAll('.maestro-subtab-pane');
+    maestroSubtabs.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            maestroSubtabs.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            maestroSubtabPanes.forEach(p => {
+                p.classList.remove('active');
+                p.style.display = 'none';
+            });
+
+            const targetSub = btn.getAttribute('data-maestro-subtab');
+            const targetPane = document.getElementById(`subtab-maestro-${targetSub}`);
+            if (targetPane) {
+                targetPane.classList.add('active');
+                targetPane.style.display = 'block';
+            }
+
+            if (targetSub === 'items') {
+                loadProducts().then(() => renderMaestroTable());
+            } else if (targetSub === 'recetas') {
+                loadRecetasTab();
             }
         });
     });
@@ -377,31 +490,36 @@ function setupNavigation() {
 // CARGA DE DATOS DESDE LA API
 async function loadProducts(forceSync = false) {
     try {
-        let cachedProducts = null;
-        if (!forceSync) {
-            // 1. Try to load from IndexedDB first
-            cachedProducts = await getProductsFromIDB();
+        const token = localStorage.getItem('gemaerp_token');
+        if (token && token !== 'mock_token_demo') {
+            const headers = { 'Authorization': `Bearer ${token}` };
+            const response = await fetch(`${API_URL}/productos`, { headers });
+            if (response.ok) {
+                const data = await response.json();
+                await saveProductsToIDB(data);
+                products = data;
+                setupMobileWizard();
+                return;
+            }
         }
-        
+        throw new Error("Bypassing to offline cache");
+    } catch (error) {
+        console.log('Loading products from IndexedDB (Offline cache fallback)...');
+        const cachedProducts = await getProductsFromIDB();
         if (cachedProducts && cachedProducts.length > 0) {
             products = cachedProducts;
-            console.log('Productos cargados desde IndexedDB (Offline cache)');
         } else {
-            // 2. If empty or forced, fetch from server
-            await syncProductsFromServer();
+            console.error('No cached products available:', error);
         }
-        
-        setupMobileWizard(); // triggers renderCatalog via updateDropdownOptions
-    } catch (error) {
-        console.error('Error loading products:', error);
-        if (typeof showToast === 'function') showToast('Error al cargar el catálogo de productos', 'error');
     }
+    setupMobileWizard();
 }
 async function loadSuppliers() {
     try {
         const response = await apiFetch('/proveedores');
         if (response.ok) {
             const suppliers = await response.json();
+            allSuppliers = suppliers;
             renderSuppliersTable(suppliers);
         } else {
             renderMockSuppliers();
@@ -458,11 +576,10 @@ function fallbackReports() {
 // MOCKS DE CONTINGENCIA
 function loadMockProducts() {
     products = [
-        { id: 1, sku: '7701234567890', referencia: 'NKE-AIR-MAX', nombre: 'TENIS NIKE AIR MAX', color: 'NEGRO/ROJO', talla: '39', stock_actual: 12, precio_venta: 380000, costo_promedio: 190000, porcentaje_iva: 19 },
-        { id: 2, sku: '7701234567891', referencia: 'NKE-AIR-MAX', nombre: 'TENIS NIKE AIR MAX', color: 'BLANCO', talla: '38', stock_actual: 4, precio_venta: 380000, costo_promedio: 190000, porcentaje_iva: 19 },
-        { id: 3, sku: '7701234567892', referencia: 'ADID-RUN', nombre: 'ZAPATILLAS ADIDAS ULTRA BOOST', color: 'AZUL/GRIS', talla: '40', stock_actual: 2, precio_venta: 420000, costo_promedio: 210000, porcentaje_iva: 19 },
-        { id: 4, sku: '7701234567893', referencia: 'ADID-RUN', nombre: 'ZAPATILLAS ADIDAS ULTRA BOOST', color: 'GRIS', talla: '41', stock_actual: 0, precio_venta: 420000, costo_promedio: 210000, porcentaje_iva: 19 },
-        { id: 5, sku: '7701234567894', referencia: 'PMA-SUEDE', nombre: 'ZAPATOS PUMA SUEDE CLASSIC', color: 'NEGRO/BLANCO', talla: '37', stock_actual: 20, precio_venta: 250000, costo_promedio: 120000, porcentaje_iva: 19 }
+        { id: 1, sku: 'HAR-001', referencia: 'HARINA-KG', nombre: 'HARINA DE TRIGO POR KG', color: 'GENERAL', talla: 'UNICA', stock_actual: 8, precio_venta: 0, costo_promedio: 4000, porcentaje_iva: 0, tipo_item: 'MATERIA_PRIMA', linea: 'GENERAL', sub_linea: 'GENERAL', unidad_medida: 'KG' },
+        { id: 2, sku: 'AZU-001', referencia: 'AZUCAR-KG', nombre: 'AZUCAR REFINADA POR KG', color: 'GENERAL', talla: 'UNICA', stock_actual: 4, precio_venta: 0, costo_promedio: 3000, porcentaje_iva: 0, tipo_item: 'MATERIA_PRIMA', linea: 'GENERAL', sub_linea: 'GENERAL', unidad_medida: 'KG' },
+        { id: 3, sku: 'LEC-001', referencia: 'LECHE-LITRO', nombre: 'LECHE ENTERA POR LITRO', color: 'GENERAL', talla: 'UNICA', stock_actual: 4, precio_venta: 0, costo_promedio: 3500, porcentaje_iva: 0, tipo_item: 'MATERIA_PRIMA', linea: 'GENERAL', sub_linea: 'GENERAL', unidad_medida: 'LT' },
+        { id: 4, sku: 'PAS-001', referencia: 'PASTEL-ESP', nombre: 'PASTEL ESPECIAL DE BODAS', color: 'GENERAL', talla: 'UNICA', stock_actual: 2, precio_venta: 85000, costo_promedio: 6650, porcentaje_iva: 8, tipo_item: 'PRODUCTO_TERMINADO', linea: 'POSTRES', sub_linea: 'GENERAL', unidad_medida: 'UND' }
     ];
 }
 
@@ -522,8 +639,8 @@ function renderCatalog(filteredList = null, append = false) {
     if (listToRender.length === 0 && !append) {
         list.innerHTML = `
             <div class="empty-cart-message" style="grid-column: 1/-1; padding: 40px; text-align: center;">
-                <i class="fa-solid fa-shoe-prints" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>
-                <p>No se encontraron zapatos</p>
+                <i class="fa-solid fa-box" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>
+                <p>No se encontraron items</p>
                 <span>Intenta con otra búsqueda</span>
             </div>
         `;
@@ -538,11 +655,11 @@ function renderCatalog(filteredList = null, append = false) {
         card.className = `product-card ${isOutOfStock ? 'out-of-stock' : ''}`;
         
         let imgHtml = '';
-        if (p.imagen && localStorage.getItem('apishoes_token') !== 'mock_token_demo') {
+        if (p.imagen && localStorage.getItem('gemaerp_token') !== 'mock_token_demo') {
             imgHtml = `<div class="product-card-img" style="background-image: url('${API_URL}${p.imagen}'); height: 110px; min-height: 110px; flex-shrink: 0; background-size: cover; background-position: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.05);">`;
         } else {
             imgHtml = `<div class="product-card-img" style="height: 110px; min-height: 110px; flex-shrink: 0; background-color: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); margin-bottom: 4px; position: relative; border: 1px solid rgba(255,255,255,0.1);">
-                            <i class="fa-solid fa-shoe-prints" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>`;
+                            <i class="fa-solid fa-apple-whole" style="font-size: 32px; color: var(--text-muted); opacity: 0.5;"></i>`;
         }
         
         card.innerHTML = `
@@ -557,7 +674,7 @@ function renderCatalog(filteredList = null, append = false) {
                 <div class="product-specs" style="display: flex; gap: 4px; flex-wrap: wrap;">
                     <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">${p.color || 'N/A'}</span>
                     <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-main);">T: ${p.talla || 'N/A'}</span>
-                    <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-muted);">${p.linea || 'ZAPATOS'}</span>
+                    <span class="spec-tag" style="font-size: 8.5px; padding: 2px 6px; background: rgba(255,255,255,0.08); border-radius: 4px; font-weight: 600; color: var(--text-muted);">${p.linea || 'GENERAL'}</span>
                 </div>
             </div>
         `;
@@ -585,7 +702,7 @@ function renderMatrixInventoryTable() {
             <td><strong>${p.referencia}</strong></td>
             <td>${p.nombre}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${p.linea}</span></td>
-            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.total_stock} pares</span></td>
+            <td><span class="badge ${isLow ? 'badge-inactive' : 'badge-active'}">${p.total_stock} ${(p.unidad_medida || 'UND').toLowerCase()}</span></td>
             <td><strong>$ ${p.precio_venta.toLocaleString()}</strong></td>
             <td class="admin-only-col" style="display:flex; gap: 8px;">
                 <button class="action-btn-primary" onclick="openMatrixModal('${p.referencia}')" title="Ver Matriz" style="margin: 0; padding: 4px 8px; font-size: 12px; background: var(--primary);">
@@ -667,9 +784,10 @@ function renderMaestroTable() {
                 sku: sku,
                 referencia: p.referencia,
                 nombre: p.nombre,
-                linea: p.linea || 'ZAPATOS',
+                linea: p.linea || 'GENERAL',
                 marca: p.sub_linea || '',
                 precio_venta: p.precio_venta,
+                unidad_medida: p.unidad_medida || 'UND',
                 stock_total: 0,
                 activos: 0,
                 variantes: []
@@ -696,7 +814,7 @@ function renderMaestroTable() {
             <td>${g.referencia}</td>
             <td>${g.nombre}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
-            <td><span class="badge badge-active">${g.stock_total} pares</span></td>
+            <td><span class="badge badge-active">${g.stock_total} ${(g.unidad_medida || 'UND').toLowerCase()}</span></td>
             <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
             <td class="admin-only-col" style="display:flex; justify-content: center; gap: 8px;">
                 <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula" style="padding: 6px; font-size: 12px; background: var(--primary);">
@@ -761,7 +879,7 @@ function renderInventoryTable() {
             <td><strong>${g.referencia}</strong></td>
             <td>${nombreExt}</td>
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
-            <td><span class="badge ${stockBadgeClass}">${g.stock_actual} pares</span></td>
+            <td><span class="badge ${stockBadgeClass}">${g.stock_actual} ${(g.unidad_medida || 'UND').toLowerCase()}</span></td>
             <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
             <td class="admin-only-col" style="text-align: center; vertical-align: middle;">-</td>
         `;
@@ -849,7 +967,7 @@ function renderSuppliersTable(suppliers) {
             <td><span class="badge ${p.activo ? 'badge-active' : 'badge-inactive'}">${p.activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
             <td class="admin-only-col">
                 <div style="display:flex; gap: 8px;">
-                    <button class="action-btn-primary" onclick="editarProveedor(${p.id}, '${p.nit}', '${p.razon_social}', '${p.telefono}', '', '', '${p.ciudad}', ${p.lead_time_dias})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
+                    <button class="action-btn-primary" onclick="editarProveedor(${p.id})" title="Editar" style="margin: 0; padding: 4px 8px; font-size: 12px;">
                         <i class="fa-solid fa-pen"></i>
                     </button>
                     <button class="action-btn-danger" onclick="desactivarProveedor(${p.id}, ${p.activo})" title="Cambiar Estado" style="margin: 0; padding: 4px 8px; font-size: 12px;">
@@ -918,7 +1036,7 @@ function populateCustomersDropdown(customers) {
 
 // CARRITO Y VENTA POS
 function addToCart(product) {
-    const userStr = localStorage.getItem('apishoes_user');
+    const userStr = localStorage.getItem('gemaerp_user');
     if (userStr) {
         const user = JSON.parse(userStr);
         if (user.rol === 'AUDITOR') {
@@ -955,7 +1073,7 @@ function renderCart() {
             <div class="empty-cart-message">
                 <i class="fa-solid fa-cart-shopping"></i>
                 <p>El carrito de compras está vacío</p>
-                <span>Selecciona zapatos del catálogo o escanea un código de barras</span>
+                <span>Selecciona items del catálogo o escanea un código de barras</span>
             </div>
         `;
         document.getElementById('cart-subtotal').innerText = '$ 0.00';
@@ -1037,8 +1155,8 @@ function setupEventListeners() {
         // MODO DEMO PARA NETLIFY (Frontend estático)
         if (username === 'DEMO' && password === 'demo') {
             const mockUser = { id: 1, username: 'demo', nombre: 'Modo Demo', rol: 'ADMIN' };
-            localStorage.setItem('apishoes_token', 'mock_token_demo');
-            localStorage.setItem('apishoes_user', JSON.stringify(mockUser));
+            localStorage.setItem('gemaerp_token', 'mock_token_demo');
+            localStorage.setItem('gemaerp_user', JSON.stringify(mockUser));
             document.getElementById('login-screen').classList.remove('active');
             document.getElementById('form-login').reset();
             applyRBAC(mockUser.rol);
@@ -1056,8 +1174,8 @@ function setupEventListeners() {
             
             if (response.ok) {
                 const data = await response.json();
-                localStorage.setItem('apishoes_token', data.access_token);
-                localStorage.setItem('apishoes_user', JSON.stringify(data.user));
+                localStorage.setItem('gemaerp_token', data.access_token);
+                localStorage.setItem('gemaerp_user', JSON.stringify(data.user));
                 
                 document.getElementById('profile-user-name').innerText = data.user.nombre;
                 document.getElementById('profile-user-role').innerText = data.user.rol === 'ADMIN' ? 'Administrador' : 'Operador';
@@ -1133,7 +1251,7 @@ function setupEventListeners() {
         formData.append('file', file);
 
         try {
-            const token = localStorage.getItem('apishoes_token');
+            const token = localStorage.getItem('gemaerp_token');
             const response = await fetch(`${API_URL}/productos/upload-image`, {
                 method: 'POST',
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {},
@@ -1173,20 +1291,14 @@ function setupEventListeners() {
     document.getElementById('form-add-shoe').addEventListener('submit', async (e) => {
         e.preventDefault();
         
-        const colorCheckboxes = document.querySelectorAll('input[name="shoe-color"]:checked');
-        const sizeCheckboxes = document.querySelectorAll('input[name="shoe-size"]:checked');
-        
-        const colors = Array.from(colorCheckboxes).map(cb => cb.value);
-        const sizes = Array.from(sizeCheckboxes).map(cb => cb.value);
-
-        if (colors.length === 0 || sizes.length === 0) {
-            alert('Por favor selecciona al menos un color y una talla.');
-            return;
-        }
+        const colorVal = document.getElementById('shoe-color').value.trim() || 'GENERAL';
+        const sizeVal = document.getElementById('shoe-size').value.trim() || 'UNICA';
+        const idUnidad = parseInt(document.getElementById('shoe-unit').value) || 1;
+        const tipoItem = document.getElementById('shoe-type').value || 'PRODUCTO';
 
         const btnSubmit = e.target.querySelector('button[type="submit"]');
         const originalText = btnSubmit.innerText;
-        btnSubmit.innerText = 'Creando variantes...';
+        btnSubmit.innerText = 'Guardando item...';
         btnSubmit.disabled = true;
 
         try {
@@ -1203,51 +1315,40 @@ function setupEventListeners() {
                 baseSku = skuInput.value.trim();
             }
 
-            const baseProduct = {
+            const newProduct = {
                 sku: baseSku,
-                referencia: document.getElementById('shoe-ref').value,
-                nombre: document.getElementById('shoe-name').value.toUpperCase(),
+                referencia: document.getElementById('shoe-ref').value.trim(),
+                nombre: document.getElementById('shoe-name').value.toUpperCase().trim(),
                 linea: document.getElementById('shoe-gender').value,
                 sub_linea: document.getElementById('shoe-brand').value,
                 precio_venta: parseFloat(document.getElementById('shoe-price').value),
                 costo_promedio: parseFloat(document.getElementById('shoe-cost').value) || 0.0,
                 porcentaje_iva: parseFloat(document.getElementById('shoe-iva').value),
                 punto_reorden: parseInt(document.getElementById('shoe-reorder').value) || 5,
-                imagen: photoUrlInput.value
+                imagen: photoUrlInput.value,
+                color: colorVal.toUpperCase(),
+                talla: sizeVal.toUpperCase(),
+                tipo_item: tipoItem,
+                id_unidad: idUnidad
             };
 
-            const results = [];
-            let errorCount = 0;
-            let successCount = 0;
-            
-            for (const color of colors) {
-                for (const talla of sizes) {
-                    const newProduct = { ...baseProduct, color: color.toUpperCase(), talla: talla };
-                    const response = await apiFetch('/productos', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(newProduct)
-                    });
-                    
-                    if (response.ok) {
-                        successCount++;
-                    } else {
-                        errorCount++;
-                    }
-                }
-            }
+            const response = await apiFetch('/productos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newProduct)
+            });
 
-            if (errorCount > 0) {
-                alert(`Completado con ${errorCount} errores. Revisa la matriz.`);
+            if (response.ok) {
+                alert('¡Item registrado con éxito!');
+                closeShoeModal();
+                loadProducts(true);
+                loadInventoryMatrix();
             } else {
-                alert(`¡${successCount} variantes registradas con éxito!`);
+                const data = await response.json();
+                alert(`Error: ${data.detail}`);
             }
-            
-            closeShoeModal();
-            loadProducts(true);
-            loadInventoryMatrix();
         } catch (err) {
-            alert('Error de conexión al crear variantes.');
+            alert('Error de conexión al crear item.');
         } finally {
             btnSubmit.innerText = originalText;
             btnSubmit.disabled = false;
@@ -1272,6 +1373,7 @@ function setupEventListeners() {
         document.getElementById('edit-shoe-gender').value = p.linea;
         document.getElementById('edit-shoe-brand').value = p.sub_linea || '';
         document.getElementById('edit-shoe-price').value = p.precio_venta;
+        document.getElementById('edit-shoe-type').value = p.tipo_item || 'PRODUCTO';
         
         if (variantes.length === 1) {
             document.getElementById('edit-shoe-color').value = p.color || '';
@@ -1283,6 +1385,7 @@ function setupEventListeners() {
         document.getElementById('edit-shoe-cost').value = '';
         document.getElementById('edit-shoe-iva').value = '';
         document.getElementById('edit-shoe-reorder').value = '';
+        document.getElementById('edit-shoe-unit').value = p.id_unidad || '';
         
         if (p.imagen && p.imagen !== '/uploads/default_shoe.png') {
             editPhotoUrlInput.value = p.imagen;
@@ -1313,7 +1416,7 @@ function setupEventListeners() {
         formData.append('file', file);
 
         try {
-            const token = localStorage.getItem('apishoes_token');
+            const token = localStorage.getItem('gemaerp_token');
             const response = await fetch(`${API_URL}/productos/upload-image`, {
                 method: 'POST',
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {},
@@ -1344,7 +1447,8 @@ function setupEventListeners() {
             linea: document.getElementById('edit-shoe-gender').value,
             sub_linea: document.getElementById('edit-shoe-brand').value,
             precio_venta: parseFloat(document.getElementById('edit-shoe-price').value),
-            imagen: editPhotoUrlInput.value || null
+            imagen: editPhotoUrlInput.value || null,
+            tipo_item: document.getElementById('edit-shoe-type').value
         };
         
         const colorVal = document.getElementById('edit-shoe-color').value;
@@ -1352,12 +1456,14 @@ function setupEventListeners() {
         const costVal = document.getElementById('edit-shoe-cost').value;
         const ivaVal = document.getElementById('edit-shoe-iva').value;
         const reorderVal = document.getElementById('edit-shoe-reorder').value;
+        const unitVal = document.getElementById('edit-shoe-unit').value;
         
         if (colorVal) updateData.color = colorVal.toUpperCase();
         if (sizeVal) updateData.talla = sizeVal;
         if (costVal) updateData.costo_promedio = parseFloat(costVal);
         if (ivaVal) updateData.porcentaje_iva = parseFloat(ivaVal);
         if (reorderVal) updateData.punto_reorden = parseInt(reorderVal);
+        if (unitVal) updateData.id_unidad = parseInt(unitVal);
 
         try {
             const response = await apiFetch(`/productos/referencia/${referencia}`, {
@@ -1465,6 +1571,8 @@ function setupEventListeners() {
     // MODAL REGISTRO PROVEEDOR
     const modalAddSupplier = document.getElementById('modal-add-supplier-overlay');
     document.getElementById('btn-add-supplier').addEventListener('click', () => {
+        document.getElementById('modal-supplier-title').textContent = 'Registrar Nuevo Proveedor';
+        document.getElementById('supplier-id').value = '';
         modalAddSupplier.classList.add('active');
     });
     
@@ -1485,7 +1593,14 @@ function setupEventListeners() {
             email: document.getElementById('supplier-email').value,
             direccion: document.getElementById('supplier-address').value,
             ciudad: document.getElementById('supplier-city').value,
-            lead_time_dias: parseInt(document.getElementById('supplier-leadtime').value) || 3
+            lead_time_dias: parseInt(document.getElementById('supplier-leadtime').value) || 3,
+            tipo_persona: document.getElementById('supplier-type').value,
+            digito_verificacion: document.getElementById('supplier-dv').value,
+            regimen_fiscal: document.getElementById('supplier-regimen').value,
+            condicion_pago: document.getElementById('supplier-payment-term').value,
+            banco_nombre: document.getElementById('supplier-bank-name').value,
+            banco_tipo_cuenta: document.getElementById('supplier-bank-account-type').value,
+            banco_numero_cuenta: document.getElementById('supplier-bank-account-number').value
         };
         try {
             let url = '/proveedores';
@@ -1624,7 +1739,7 @@ function setupEventListeners() {
             talla: it.talla
         }));
 
-        const userObj = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
+        const userObj = JSON.parse(localStorage.getItem('gemaerp_user') || '{}');
 
         const salePayload = {
             id_cliente: parseInt(document.getElementById('cart-customer').value) || 1,
@@ -1632,7 +1747,8 @@ function setupEventListeners() {
             medio_pago: selectedPaymentMethod,
             abono_inicial: abono_inicial,
             items: itemsToSend,
-            observaciones: `VENTA POS WEB - ${selectedPaymentMethod}`
+            observaciones: `VENTA POS WEB - ${selectedPaymentMethod}`,
+            id_pedido_mesa: loadedTableOrderId
         };
 
         try {
@@ -1645,6 +1761,7 @@ function setupEventListeners() {
             if (response.ok) {
                 showThermalTicket(salePayload, totalVal);
                 cart = [];
+                loadedTableOrderId = null;
                 renderCart();
                 modalCheckout.classList.remove('active');
             } else {
@@ -1702,7 +1819,7 @@ function showThermalTicket(salePayload, totalVal) {
         cName = parts[0];
         cNit = `\nNIT: ${parts[1]}`;
     }
-    const userObj = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
+    const userObj = JSON.parse(localStorage.getItem('gemaerp_user') || '{}');
     const dateStr = new Date().toLocaleString('es-CO');
 
     let extraFinInfo = "";
@@ -2184,7 +2301,7 @@ window.viewPurchaseOrder = async (id) => {
                 <td>
                     <div style="display:flex; flex-direction:column; gap:4px;">
                         <span>${nombreProd}</span>
-                        <small style="color:var(--text-muted); font-size:11px;">Color: <strong style="color:var(--text-main)">${colorProd}</strong> | Talla: <strong style="color:var(--text-main)">${tallaProd}</strong></small>
+                        <small style="color:var(--text-muted); font-size:11px;">Var: <strong style="color:var(--text-main)">${colorProd}</strong> | Tamaño: <strong style="color:var(--text-main)">${tallaProd}</strong></small>
                     </div>
                 </td>
                     <td><span style="font-size: 11px; color: var(--text-muted);">${skuProd}</span></td>
@@ -2376,15 +2493,47 @@ if (document.getElementById('btn-show-inv-table')) {
     document.getElementById('btn-show-inv-table').addEventListener('click', () => {
         document.getElementById('btn-show-inv-table').classList.add('active');
         document.getElementById('btn-show-inv-reports').classList.remove('active');
+        document.getElementById('btn-show-inv-adjustments').classList.remove('active');
+        document.getElementById('btn-show-inv-traslados').classList.remove('active');
         document.getElementById('view-inv-table').style.display = 'block';
         document.getElementById('view-inv-reports').style.display = 'none';
+        document.getElementById('view-inv-adjustments').style.display = 'none';
+        document.getElementById('view-inv-traslados').style.display = 'none';
     });
 
     document.getElementById('btn-show-inv-reports').addEventListener('click', () => {
         document.getElementById('btn-show-inv-reports').classList.add('active');
         document.getElementById('btn-show-inv-table').classList.remove('active');
+        document.getElementById('btn-show-inv-adjustments').classList.remove('active');
+        document.getElementById('btn-show-inv-traslados').classList.remove('active');
         document.getElementById('view-inv-reports').style.display = 'block';
         document.getElementById('view-inv-table').style.display = 'none';
+        document.getElementById('view-inv-adjustments').style.display = 'none';
+        document.getElementById('view-inv-traslados').style.display = 'none';
+    });
+
+    document.getElementById('btn-show-inv-adjustments').addEventListener('click', () => {
+        document.getElementById('btn-show-inv-adjustments').classList.add('active');
+        document.getElementById('btn-show-inv-table').classList.remove('active');
+        document.getElementById('btn-show-inv-reports').classList.remove('active');
+        document.getElementById('btn-show-inv-traslados').classList.remove('active');
+        document.getElementById('view-inv-adjustments').style.display = 'block';
+        document.getElementById('view-inv-table').style.display = 'none';
+        document.getElementById('view-inv-reports').style.display = 'none';
+        document.getElementById('view-inv-traslados').style.display = 'none';
+        loadAdjustments();
+    });
+
+    document.getElementById('btn-show-inv-traslados').addEventListener('click', () => {
+        document.getElementById('btn-show-inv-traslados').classList.add('active');
+        document.getElementById('btn-show-inv-table').classList.remove('active');
+        document.getElementById('btn-show-inv-reports').classList.remove('active');
+        document.getElementById('btn-show-inv-adjustments').classList.remove('active');
+        document.getElementById('view-inv-traslados').style.display = 'block';
+        document.getElementById('view-inv-table').style.display = 'none';
+        document.getElementById('view-inv-reports').style.display = 'none';
+        document.getElementById('view-inv-adjustments').style.display = 'none';
+        loadTrasladosTab();
     });
 }
 
@@ -2576,13 +2725,13 @@ function setupCascadingDropdowns(prefix) {
         refSelect.appendChild(option);
     });
 
-    colorSelect.innerHTML = '<option value="">Sel. Color</option>';
-    tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+    colorSelect.innerHTML = '<option value="">Sel. Variante</option>';
+    tallaSelect.innerHTML = '<option value="">Sel. Medida</option>';
 
     refSelect.onchange = () => {
         const selectedRef = refSelect.value;
-        colorSelect.innerHTML = '<option value="">Sel. Color</option>';
-        tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+        colorSelect.innerHTML = '<option value="">Sel. Variante</option>';
+        tallaSelect.innerHTML = '<option value="">Sel. Medida</option>';
         if (!selectedRef) return;
         
         const matchingProds = products.filter(p => p.referencia === selectedRef);
@@ -2602,7 +2751,7 @@ function setupCascadingDropdowns(prefix) {
     colorSelect.onchange = () => {
         const selectedRef = refSelect.value;
         const selectedColor = colorSelect.value;
-        tallaSelect.innerHTML = '<option value="">Sel. Talla</option>';
+        tallaSelect.innerHTML = '<option value="">Sel. Medida</option>';
         if (!selectedRef || !selectedColor) return;
         
         const matchingProds = products.filter(p => p.referencia === selectedRef && p.color === selectedColor);
@@ -3402,7 +3551,7 @@ window.editarCliente = (id, nit, nombre, telefono, email, ciudad, direccion, ace
     document.getElementById('customer-address').value = direccion === 'null' || !direccion ? '' : direccion;
     document.getElementById('customer-habeas-data').checked = !!aceptacion;
 
-    const userObj = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
+    const userObj = JSON.parse(localStorage.getItem('gemaerp_user') || '{}');
     if (userObj.rol === 'ADMIN' && id !== 1) {
         document.getElementById('btn-anonymize-customer').style.display = 'block';
     } else {
@@ -3435,15 +3584,26 @@ window.desactivarProveedor = async (id, isActive) => {
     }
 };
 
-window.editarProveedor = (id, nit, nombre, telefono, email, ciudad, direccion, leadTime) => {
-    document.getElementById('supplier-id').value = id;
-    document.getElementById('supplier-nit').value = nit;
-    document.getElementById('supplier-name').value = nombre;
-    document.getElementById('supplier-phone').value = telefono;
-    if(document.getElementById('supplier-email')) document.getElementById('supplier-email').value = email;
-    if(document.getElementById('supplier-city')) document.getElementById('supplier-city').value = ciudad;
-    if(document.getElementById('supplier-address')) document.getElementById('supplier-address').value = direccion;
-    if(document.getElementById('supplier-leadtime')) document.getElementById('supplier-leadtime').value = leadTime;
+window.editarProveedor = (id) => {
+    const p = allSuppliers.find(s => s.id === id);
+    if (!p) return;
+
+    document.getElementById('supplier-id').value = p.id;
+    document.getElementById('supplier-type').value = p.tipo_persona || 'JURIDICA';
+    document.getElementById('supplier-nit').value = p.nit || '';
+    document.getElementById('supplier-dv').value = p.digito_verificacion || '0';
+    document.getElementById('supplier-name').value = p.razon_social || '';
+    document.getElementById('supplier-phone').value = p.telefono || '';
+    document.getElementById('supplier-email').value = p.email || '';
+    document.getElementById('supplier-address').value = p.direccion || '';
+    document.getElementById('supplier-city').value = p.ciudad || 'BOGOTA';
+    document.getElementById('supplier-leadtime').value = p.lead_time_dias || 3;
+    document.getElementById('supplier-regimen').value = p.regimen_fiscal || 'NO RESPONSABLE';
+    document.getElementById('supplier-payment-term').value = p.condicion_pago || 'CONTADO';
+    document.getElementById('supplier-bank-name').value = p.banco_nombre || '';
+    document.getElementById('supplier-bank-account-type').value = p.banco_tipo_cuenta || 'AHORROS';
+    document.getElementById('supplier-bank-account-number').value = p.banco_numero_cuenta || '';
+
     document.getElementById('modal-supplier-title').textContent = 'Editar Proveedor';
     document.getElementById('modal-add-supplier-overlay').classList.add('active');
 };
@@ -3621,7 +3781,7 @@ document.getElementById('btn-confirm-arqueo')?.addEventListener('click', async (
     if(!confirm('¿Está seguro de cerrar la caja con este valor declarado? El sistema calculará los descuadres y bloqueará el POS hasta su próximo ingreso.')) return;
     
     try {
-        const userStr = localStorage.getItem('apishoes_user');
+        const userStr = localStorage.getItem('gemaerp_user');
         const user = userStr ? JSON.parse(userStr) : null;
         const userId = user && user.id ? user.id : 1;
         
@@ -3680,7 +3840,7 @@ document.getElementById('btn-clear-cart')?.addEventListener('click', () => {
 let currentCajaTurnoId = null;
 
 document.getElementById('btn-caja')?.addEventListener('click', async () => {
-    const userStr = localStorage.getItem('apishoes_user');
+    const userStr = localStorage.getItem('gemaerp_user');
     if(!userStr) return;
     const user = JSON.parse(userStr);
     
@@ -3947,7 +4107,7 @@ document.getElementById('btn-confirm-devolucion')?.addEventListener('click', asy
     
     if(items_a_devolver.length === 0) return alert("No ha seleccionado ninguna cantidad para devolver.");
     
-    const userStr = localStorage.getItem('apishoes_user');
+    const userStr = localStorage.getItem('gemaerp_user');
     const userId = JSON.parse(userStr).id;
     
     try {
@@ -4051,6 +4211,8 @@ function setupMobileWizard() {
 
     function getFilteredProducts(excludeKey = null) {
         return products.filter(p => {
+            const t = (p.tipo_item || 'PRODUCTO').toUpperCase();
+            if (t === 'MATERIA_PRIMA' || t === 'SEMI_ELABORADO') return false;
             if (excludeKey !== 'cat' && state.cat && (p.linea||'').toUpperCase() !== state.cat && state.cat !== 'ALL') return false;
             if (excludeKey !== 'brand' && state.brand && (p.sub_linea||'GENERAL').toUpperCase() !== state.brand) return false;
             if (excludeKey !== 'ref' && state.ref && p.referencia !== state.ref) return false;
@@ -4245,7 +4407,7 @@ document.body.addEventListener('click', (e) => {
             return;
         }
         
-        const token = localStorage.getItem('apishoes_token');
+        const token = localStorage.getItem('gemaerp_token');
         fetch(`${API_URL}/auth/cambiar_clave`, {
             method: 'POST',
             headers: {
@@ -4264,7 +4426,7 @@ document.body.addEventListener('click', (e) => {
                 document.getElementById('cc-nueva-clave').value = '';
                 document.getElementById('cc-confirmar-clave').value = '';
                 
-                const user = JSON.parse(localStorage.getItem('apishoes_user'));
+                const user = JSON.parse(localStorage.getItem('gemaerp_user'));
                 applyRBAC(user.rol);
                 await initApp();
             } else {
@@ -4282,7 +4444,7 @@ if (document.getElementById('btn-start-conteo')) {
     document.getElementById('btn-start-conteo').addEventListener('click', async () => {
         const obs = document.getElementById('conteo-observaciones').value;
         try {
-            const user = JSON.parse(localStorage.getItem('apishoes_user') || '{}');
+            const user = JSON.parse(localStorage.getItem('gemaerp_user') || '{}');
             const response = await apiFetch('/inventario/conteos', {
                 method: 'POST',
                 headers: {
@@ -5116,4 +5278,1017 @@ document.getElementById('btn-anonymize-customer')?.addEventListener('click', asy
         alert('Error de conexión.');
     }
 });
+
+
+// =====================================================================
+// MÓDULO DE RECETAS & PRODUCCIÓN (TRANSFORMACIÓN ALIMENTOS)
+// =====================================================================
+
+// Cargar Tab de Recetas y Cocina
+async function loadRecetasTab() {
+    initRecetasEvents();
+    await loadRecipesList();
+    await loadProductionOrdersList();
+    await populateRecipeProductSelects();
+}
+
+let recetasEventsInitialized = false;
+
+function initRecetasEvents() {
+    if (recetasEventsInitialized) return;
+    
+    // Sub-pestañas toggle
+    const btnSubtabRecetas = document.getElementById('btn-subtab-recetas');
+    const btnSubtabOrdenes = document.getElementById('btn-subtab-ordenes');
+    const viewRecetas = document.getElementById('subtab-view-recetas');
+    const viewOrdenes = document.getElementById('subtab-view-ordenes');
+
+    btnSubtabRecetas?.addEventListener('click', () => {
+        btnSubtabRecetas.classList.add('active');
+        btnSubtabOrdenes.classList.remove('active');
+        viewRecetas.style.display = 'block';
+        viewOrdenes.style.display = 'none';
+        loadRecipesList();
+    });
+
+    btnSubtabOrdenes?.addEventListener('click', () => {
+        btnSubtabOrdenes.classList.add('active');
+        btnSubtabRecetas.classList.remove('active');
+        viewOrdenes.style.display = 'block';
+        viewRecetas.style.display = 'none';
+        loadProductionOrdersList();
+    });
+
+    // Panel crear receta toggle
+    const btnNewRecipe = document.getElementById('btn-new-recipe');
+    const panelCreateRecipe = document.getElementById('panel-create-recipe');
+    const btnCancelCreateRecipe = document.getElementById('btn-cancel-create-recipe');
+
+    btnNewRecipe?.addEventListener('click', () => {
+        editingRecipeId = null;
+        const title = panelCreateRecipe.querySelector('h3');
+        if (title) title.innerText = "Nueva Receta / Fórmula de Consumo";
+        panelCreateRecipe.style.display = 'block';
+        btnNewRecipe.style.display = 'none';
+        resetRecipeForm();
+    });
+
+    btnCancelCreateRecipe?.addEventListener('click', () => {
+        editingRecipeId = null;
+        panelCreateRecipe.style.display = 'none';
+        btnNewRecipe.style.display = 'block';
+    });
+
+    // Añadir ingrediente dinámico
+    document.getElementById('btn-recipe-add-ingredient-row')?.addEventListener('click', () => {
+        addRecipeIngredientRow();
+    });
+
+    // Submit guardar receta
+    document.getElementById('form-create-recipe')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveRecipe();
+    });
+
+    // Panel crear orden toggle
+    const btnNewProdOrder = document.getElementById('btn-new-prod-order');
+    const panelCreateProdOrder = document.getElementById('panel-create-prod-order');
+    const btnCancelCreateProdOrder = document.getElementById('btn-cancel-create-prod-order');
+
+    btnNewProdOrder?.addEventListener('click', () => {
+        panelCreateProdOrder.style.display = 'block';
+        btnNewProdOrder.style.display = 'none';
+    });
+
+    btnCancelCreateProdOrder?.addEventListener('click', () => {
+        panelCreateProdOrder.style.display = 'none';
+        btnNewProdOrder.style.display = 'block';
+    });
+
+    // Submit iniciar orden
+    document.getElementById('form-create-prod-order')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveProductionOrder();
+    });
+
+    recetasEventsInitialized = true;
+}
+
+function resetRecipeForm() {
+    document.getElementById('form-create-recipe').reset();
+    document.getElementById('recipe-ingredients-rows').innerHTML = '';
+    // Añadir una primera fila de ingrediente por defecto
+    addRecipeIngredientRow();
+}
+
+// Poblador de selectores con productos terminados e insumos
+let allFoodProducts = [];
+
+async function populateRecipeProductSelects() {
+    try {
+        const res = await apiFetch('/productos');
+        if (res.ok) {
+            allFoodProducts = await res.json();
+            
+            const selectFinished = document.getElementById('recipe-finished-product');
+            const selectProdOrder = document.getElementById('prod-order-product');
+            
+            if (selectFinished && selectProdOrder) {
+                selectFinished.innerHTML = '<option value="">-- Selecciona Producto --</option>';
+                selectProdOrder.innerHTML = '<option value="">-- Selecciona Producto --</option>';
+                
+                allFoodProducts.forEach(p => {
+                    if (p.tipo_item === 'PRODUCTO_TERMINADO' || p.tipo_item === 'SEMI_ELABORADO' || p.tipo_item === 'PRODUCTO') {
+                        const opt = `<option value="${p.id}">${p.nombre} (${p.sku})</option>`;
+                        selectFinished.insertAdjacentHTML('beforeend', opt);
+                        selectProdOrder.insertAdjacentHTML('beforeend', opt);
+                    }
+                });
+            }
+        }
+    } catch (e) {
+        console.error('Error cargando listas de productos para recetas:', e);
+    }
+}
+
+function addRecipeIngredientRow() {
+    const container = document.getElementById('recipe-ingredients-rows');
+    const index = container.children.length;
+    
+    // Crear opciones
+    let options = '<option value="">-- Seleccionar Materia Prima --</option>';
+    allFoodProducts.forEach(p => {
+        if (p.tipo_item === 'MATERIA_PRIMA' || p.tipo_item === 'SEMI_ELABORADO' || p.tipo_item === 'PRODUCTO') {
+            options += `<option value="${p.id}">${p.nombre} (${p.sku})</option>`;
+        }
+    });
+
+    const rowHTML = `
+        <div class="ingredient-row" style="display: flex; gap: 10px; align-items: center;" id="ing-row-${index}">
+            <select class="modern-input ingredient-select" style="flex: 2;" required>
+                ${options}
+            </select>
+            <input type="number" step="0.0001" class="modern-input ingredient-qty" placeholder="Cant. Requerida" style="flex: 1;" required>
+            <input type="number" step="0.01" class="modern-input ingredient-merma" placeholder="% Merma" style="flex: 1;" value="0.00">
+            <button type="button" class="action-btn-danger btn-remove-ing-row" style="padding: 10px 14px;" onclick="document.getElementById('ing-row-${index}').remove()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    `;
+    container.insertAdjacentHTML('beforeend', rowHTML);
+}
+
+// Guardar receta en el backend
+async function saveRecipe() {
+    const id_prod = parseInt(document.getElementById('recipe-finished-product').value);
+    const nombre = document.getElementById('recipe-name').value;
+    const instrucciones = document.getElementById('recipe-instructions').value;
+    
+    const rows = document.querySelectorAll('.ingredient-row');
+    const detalles = [];
+    
+    rows.forEach(r => {
+        const id_insumo = parseInt(r.querySelector('.ingredient-select').value);
+        const qty = parseFloat(r.querySelector('.ingredient-qty').value);
+        const merma = parseFloat(r.querySelector('.ingredient-merma').value) || 0.00;
+        if (id_insumo && qty > 0) {
+            detalles.push({
+                "id_insumo": id_insumo,
+                "cantidad_teorica": qty,
+                "porcentaje_merma_insumo": merma
+            });
+        }
+    });
+
+    if (detalles.length === 0) {
+        alert('Debes agregar al menos un ingrediente válido.');
+        return;
+    }
+
+    const payload = {
+        "id_producto_terminado": id_prod,
+        "nombre": nombre,
+        "instrucciones": instrucciones,
+        "detalles": detalles
+    };
+
+    const url = editingRecipeId ? `/formulas/${editingRecipeId}` : '/formulas';
+    const method = editingRecipeId ? 'PUT' : 'POST';
+
+    try {
+        const res = await apiFetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert(editingRecipeId ? 'Receta actualizada exitosamente.' : 'Receta guardada exitosamente.');
+            document.getElementById('panel-create-recipe').style.display = 'none';
+            document.getElementById('btn-new-recipe').style.display = 'block';
+            editingRecipeId = null;
+            await loadRecipesList();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error al guardar la receta.');
+    }
+}
+
+// Guardar orden de producción
+async function saveProductionOrder() {
+    const id_prod = parseInt(document.getElementById('prod-order-product').value);
+    const qty = parseFloat(document.getElementById('prod-order-quantity').value);
+    const labor = parseFloat(document.getElementById('prod-order-labor-cost').value) || 0.00;
+    const notes = document.getElementById('prod-order-notes').value;
+
+    const payload = {
+        "id_producto": id_prod,
+        "cantidad_a_producir": qty,
+        "costo_mano_obra": labor,
+        "observaciones": notes
+    };
+
+    try {
+        const res = await apiFetch('/produccion/ordenes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert('Orden de producción iniciada correctamente (Borrador).');
+            document.getElementById('panel-create-prod-order').style.display = 'none';
+            document.getElementById('btn-new-prod-order').style.display = 'block';
+            await loadProductionOrdersList();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error al crear orden de producción.');
+    }
+}
+
+// Cargar recetas en la tabla
+async function loadRecipesList() {
+    try {
+        const res = await apiFetch('/formulas');
+        if (res.ok) {
+            const list = await res.json();
+            const tbody = document.getElementById('recipes-table-body');
+            tbody.innerHTML = '';
+            
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">No hay recetas registradas.</td></tr>';
+                return;
+            }
+
+            list.forEach(r => {
+                const tr = `
+                    <tr>
+                        <td>${r.id}</td>
+                        <td><strong>${r.producto_nombre}</strong><br><small style="color: var(--text-muted);">${r.sku}</small></td>
+                        <td>${r.nombre}</td>
+                        <td>${r.instrucciones || '-'}</td>
+                        <td style="text-align: center;">
+                            <button class="action-btn-primary" style="padding: 4px 8px; font-size: 11px; margin-right: 6px; background-color: var(--primary);" onclick="editRecipe(${r.id})">
+                                <i class="fa-solid fa-pen-to-square"></i> Modificar
+                            </button>
+                            <button class="action-btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="deleteRecipe(${r.id})">
+                                <i class="fa-solid fa-trash-can"></i> Eliminar
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+        }
+    } catch (e) {
+        console.error('Error al cargar recetas:', e);
+    }
+}
+
+// Cargar ordenes de producción en la tabla
+async function loadProductionOrdersList() {
+    try {
+        const res = await apiFetch('/produccion/ordenes');
+        if (res.ok) {
+            const list = await res.json();
+            const tbody = document.getElementById('prod-orders-table-body');
+            tbody.innerHTML = '';
+            
+            if (list.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No hay órdenes de producción iniciadas.</td></tr>';
+                return;
+            }
+
+            list.forEach(o => {
+                let actionBtn = '';
+                let badgeClass = 'badge-secondary';
+                
+                if (o.estado === 'ELABORACION') {
+                    badgeClass = 'badge-warning';
+                    actionBtn = `
+                        <button class="action-btn-primary" style="padding: 4px 8px; font-size: 11px; margin-right: 5px;" onclick="procesarOrdenProduccion(${o.id})">
+                            <i class="fa-solid fa-fire-burner"></i> Completar
+                        </button>
+                        <button class="action-btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="anularOrdenProduccion(${o.id})">
+                            <i class="fa-solid fa-ban"></i> Anular
+                        </button>
+                    `;
+                } else if (o.estado === 'COMPLETADA') {
+                    badgeClass = 'badge-success';
+                    actionBtn = `
+                        <button class="action-btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="anularOrdenProduccion(${o.id})">
+                            <i class="fa-solid fa-ban"></i> Anular
+                        </button>
+                    `;
+                } else if (o.estado === 'ANULADA') {
+                    badgeClass = 'badge-danger';
+                    actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">Ninguna</span>`;
+                }
+
+                const tr = `
+                    <tr>
+                        <td>${o.id}</td>
+                        <td><strong>${o.producto_nombre}</strong><br><small style="color: var(--text-muted);">${o.sku}</small></td>
+                        <td style="text-align: right; font-weight: bold;">${o.cantidad_a_producir}</td>
+                        <td style="text-align: right;">$ ${o.costo_total_insumos.toLocaleString('es-CO', { minimumFractionDigits: 2 })}</td>
+                        <td style="text-align: right;">$ ${o.costo_mano_obra.toLocaleString('es-CO', { minimumFractionDigits: 2 })}</td>
+                        <td style="text-align: right; font-weight: bold; color: var(--primary);">$ ${o.costo_total.toLocaleString('es-CO', { minimumFractionDigits: 2 })}</td>
+                        <td style="text-align: center;"><span class="badge ${badgeClass}">${o.estado}</span></td>
+                        <td>${o.fecha_creacion.split('.')[0]}</td>
+                        <td style="text-align: center; display: flex; justify-content: center; align-items: center;">${actionBtn}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', tr);
+            });
+        }
+    } catch (e) {
+        console.error('Error al cargar órdenes de producción:', e);
+    }
+}
+
+async function editRecipe(id) {
+    try {
+        const res = await apiFetch(`/formulas/${id}`);
+        if (!res.ok) {
+            alert('No se pudo cargar la receta del servidor.');
+            return;
+        }
+        const recipe = await res.json();
+        
+        editingRecipeId = id;
+        
+        // Mostrar panel, ocultar botón de nueva receta
+        const panelCreateRecipe = document.getElementById('panel-create-recipe');
+        const btnNewRecipe = document.getElementById('btn-new-recipe');
+        if (panelCreateRecipe) panelCreateRecipe.style.display = 'block';
+        if (btnNewRecipe) btnNewRecipe.style.display = 'none';
+        
+        // Cambiar título del panel
+        const title = panelCreateRecipe?.querySelector('h3');
+        if (title) title.innerText = `Modificar Receta (ID: ${id})`;
+        
+        // Cargar campos básicos
+        document.getElementById('recipe-finished-product').value = recipe.id_producto_terminado;
+        document.getElementById('recipe-name').value = recipe.nombre;
+        document.getElementById('recipe-instructions').value = recipe.instrucciones || '';
+        
+        // Limpiar ingredientes y cargar los existentes
+        const container = document.getElementById('recipe-ingredients-rows');
+        container.innerHTML = '';
+        
+        if (recipe.detalles && recipe.detalles.length > 0) {
+            recipe.detalles.forEach((det, idx) => {
+                // Generar las opciones del select
+                let options = '<option value="">-- Seleccionar Materia Prima --</option>';
+                allFoodProducts.forEach(p => {
+                    if (p.tipo_item === 'MATERIA_PRIMA' || p.tipo_item === 'SEMI_ELABORADO' || p.tipo_item === 'PRODUCTO') {
+                        const selected = p.id === det.id_insumo ? 'selected' : '';
+                        options += `<option value="${p.id}" ${selected}>${p.nombre} (${p.sku})</option>`;
+                    }
+                });
+
+                const rowHTML = `
+                    <div class="ingredient-row" style="display: flex; gap: 10px; align-items: center;" id="ing-row-${idx}">
+                        <select class="modern-input ingredient-select" style="flex: 2;" required>
+                            ${options}
+                        </select>
+                        <input type="number" step="0.0001" class="modern-input ingredient-qty" placeholder="Cant. Requerida" style="flex: 1;" value="${det.cantidad_teorica}" required>
+                        <input type="number" step="0.01" class="modern-input ingredient-merma" placeholder="% Merma" style="flex: 1;" value="${det.porcentaje_merma_insumo || 0.00}">
+                        <button type="button" class="action-btn-danger btn-remove-ing-row" style="padding: 10px 14px;" onclick="document.getElementById('ing-row-${idx}').remove()">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', rowHTML);
+            });
+        } else {
+            addRecipeIngredientRow();
+        }
+    } catch (e) {
+        console.error('Error al editar receta:', e);
+        alert('Ocurrió un error al cargar la receta.');
+    }
+}
+window.editRecipe = editRecipe;
+
+// Eliminar Receta
+async function deleteRecipe(id) {
+    if (!confirm('¿Estás seguro de que deseas eliminar esta receta?')) return;
+    try {
+        const res = await apiFetch(`/formulas/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            alert('Receta de cocina eliminada correctamente.');
+            await loadRecipesList();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error al eliminar la receta.');
+    }
+}
+
+// Completar producción (Procesar)
+async function procesarOrdenProduccion(id) {
+    if (!confirm('¿Deseas completar la preparación de esta orden? Se consumirán los ingredientes de la receta teórica del inventario y se cargará el stock del plato/producto terminado.')) return;
+    try {
+        const res = await apiFetch(`/produccion/ordenes/${id}/procesar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ "consumos_reales": null })
+        });
+        if (res.ok) {
+            alert('¡Producción completada! Inventarios actualizados y costos promediados.');
+            await loadProductionOrdersList();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error al completar la orden.');
+    }
+}
+
+// Anular producción
+async function anularOrdenProduccion(id) {
+    if (!confirm('¿Estás seguro de que deseas anular esta orden de producción? Si está completada, se devolverán los insumos al inventario y se descargará el stock producido.')) return;
+    try {
+        const res = await apiFetch(`/produccion/ordenes/${id}/anular`, { method: 'POST' });
+        if (res.ok) {
+            alert('Orden anulada exitosamente.');
+            await loadProductionOrdersList();
+        } else {
+            const err = await res.json();
+            alert(`Error: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error al anular la orden.');
+    }
+}
+
+
+// =====================================================================
+// MÓDULO DE PEDIDOS DE MESA (TABLET) Y COCINA (KDS)
+// =====================================================================
+
+let tabletSelectedMesa = null;
+let tabletOrderCart = [];
+
+async function loadPedidosTabletTab() {
+    initTabletEvents();
+    await fetchActiveTableOrders();
+}
+
+let tabletEventsInitialized = false;
+let activeTableOrders = [];
+
+function initTabletEvents() {
+    if (tabletEventsInitialized) return;
+
+    document.getElementById('btn-comanda-cerrar-panel')?.addEventListener('click', () => {
+        document.getElementById('panel-tablet-comanda').style.display = 'none';
+        document.getElementById('tablet-mesas-grid').style.display = 'grid';
+        tabletSelectedMesa = null;
+        tabletOrderCart = [];
+        fetchActiveTableOrders();
+    });
+
+    const categoryButtons = document.querySelectorAll('#comanda-categorias-bar .filter-btn');
+    categoryButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            categoryButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const cat = btn.getAttribute('data-category');
+            renderComandaProductsGrid(cat);
+        });
+    });
+
+    document.getElementById('btn-comanda-enviar-cocina')?.addEventListener('click', async () => {
+        await submitTableOrderToKitchen();
+    });
+
+    document.getElementById('btn-pos-load-table')?.addEventListener('click', async () => {
+        await openPOSLoadTableModal();
+    });
+    
+    document.getElementById('btn-close-load-table-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-pos-load-table').classList.remove('active');
+    });
+
+    tabletEventsInitialized = true;
+}
+
+async function fetchActiveTableOrders() {
+    try {
+        const res = await apiFetch('/pedidos/mesas/activos');
+        if (res.ok) {
+            activeTableOrders = await res.json();
+        } else {
+            activeTableOrders = [];
+        }
+    } catch (e) {
+        console.error('Error fetching active table orders:', e);
+        activeTableOrders = [];
+    }
+    renderTabletMesasGrid();
+}
+
+function renderTabletMesasGrid() {
+    const grid = document.getElementById('tablet-mesas-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const tables = [];
+    for (let i = 1; i <= 12; i++) tables.push(`Mesa ${i}`);
+    tables.push("Barra 1", "Barra 2", "Para Llevar");
+
+    tables.forEach(tName => {
+        const activeOrder = activeTableOrders.find(o => o.mesa === tName);
+        let statusText = 'Libre';
+        let badgeColor = 'rgba(255,255,255,0.1)';
+        let cardBg = 'var(--bg-surface)';
+        let cardBorder = '1px solid var(--border-color)';
+
+        if (activeOrder) {
+            if (activeOrder.estado === 'PENDIENTE') {
+                statusText = 'Pendiente';
+                badgeColor = '#f59e0b';
+                cardBorder = '1px solid #f59e0b';
+            } else if (activeOrder.estado === 'PREPARANDO') {
+                statusText = 'En Cocina';
+                badgeColor = '#3b82f6';
+                cardBorder = '1px solid #3b82f6';
+            } else if (activeOrder.estado === 'LISTO') {
+                statusText = 'Listo!';
+                badgeColor = '#10b981';
+                cardBorder = '1px solid #10b981';
+            } else if (activeOrder.estado === 'ENTREGADO') {
+                statusText = 'Servido';
+                badgeColor = '#8b5cf6';
+                cardBorder = '1px solid #8b5cf6';
+            }
+        }
+
+        const cardHTML = `
+            <div class="table-card" style="background: ${cardBg}; border: ${cardBorder}; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: transform 0.2s;" onclick="selectMesaForComanda('${tName}')">
+                <i class="fa-solid fa-utensils" style="font-size: 24px; color: ${statusText === 'Libre' ? 'var(--text-muted)' : badgeColor}; margin-bottom: 10px;"></i>
+                <h3 style="margin: 0; font-size: 16px;">${tName}</h3>
+                <span class="badge" style="background-color: ${badgeColor}; color: #ffffff; display: inline-block; margin-top: 8px; font-size: 11px; padding: 3px 8px; border-radius: 4px;">
+                    ${statusText}
+                </span>
+                ${activeOrder ? `<div style="font-size: 11px; margin-top: 5px; font-weight: bold; color: var(--primary);">$ ${activeOrder.total.toLocaleString('es-CO')}</div>` : ''}
+            </div>
+        `;
+        grid.insertAdjacentHTML('beforeend', cardHTML);
+    });
+}
+
+async function selectMesaForComanda(tName) {
+    tabletSelectedMesa = tName;
+    document.getElementById('comanda-mesa-title').innerText = `Tomando Pedido: ${tName}`;
+    
+    const activeOrder = activeTableOrders.find(o => o.mesa === tName);
+    
+    tabletOrderCart = [];
+    document.getElementById('comanda-observaciones').value = '';
+
+    if (activeOrder) {
+        activeOrder.items.forEach(it => {
+            tabletOrderCart.push({
+                id: it.id_producto,
+                nombre: it.producto_nombre,
+                sku: it.sku,
+                precio: it.precio_unitario,
+                qty: it.cantidad,
+                notes: it.notes || ''
+            });
+        });
+        document.getElementById('comanda-observaciones').value = activeOrder.observaciones || '';
+    }
+
+    document.getElementById('tablet-mesas-grid').style.display = 'none';
+    document.getElementById('panel-tablet-comanda').style.display = 'block';
+
+    await loadProducts(true);
+    renderComandaProductsGrid('ALL');
+    renderComandaCart();
+}
+
+function renderComandaProductsGrid(category = 'ALL') {
+    const grid = document.getElementById('comanda-productos-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const orderable = products.filter(p => {
+        const t = (p.tipo_item || 'PRODUCTO').toUpperCase();
+        return t === 'PRODUCTO_TERMINADO' || t === 'PRODUCTO';
+    });
+
+    orderable.forEach(p => {
+        const pLinea = (p.linea || 'GENERAL').toUpperCase();
+        if (category !== 'ALL') {
+            if (category === 'OTROS') {
+                if (['COMIDAS', 'BEBIDAS', 'POSTRES'].includes(pLinea)) return;
+            } else if (pLinea !== category) {
+                return;
+            }
+        }
+
+        const card = `
+            <div class="product-item-card" style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; text-align: center; cursor: pointer;" onclick="addProductIDToComanda(${p.id})">
+                <div style="font-weight: bold; font-size: 12px; height: 32px; overflow: hidden; margin-bottom: 5px;">${p.nombre}</div>
+                <div style="color: var(--primary); font-weight: bold; font-size: 11px; margin-bottom: 6px;">$ ${p.precio_venta.toLocaleString('es-CO')}</div>
+                <button type="button" class="action-btn-primary" style="padding: 4px 8px; font-size: 10px; width: 100%;">Agregar</button>
+            </div>
+        `;
+        grid.insertAdjacentHTML('beforeend', card);
+    });
+}
+
+function addProductIDToComanda(pId) {
+    const p = products.find(prod => prod.id === pId);
+    if (!p) return;
+
+    const existing = tabletOrderCart.find(it => it.id === pId);
+    if (existing) {
+        existing.qty++;
+    } else {
+        tabletOrderCart.push({
+            id: p.id,
+            nombre: p.nombre,
+            sku: p.sku,
+            precio: p.precio_venta,
+            qty: 1,
+            notes: ''
+        });
+    }
+    renderComandaCart();
+}
+
+function removeProductFromComanda(pId) {
+    tabletOrderCart = tabletOrderCart.filter(it => it.id !== pId);
+    renderComandaCart();
+}
+
+function updateComandaQty(pId, qty) {
+    const it = tabletOrderCart.find(item => item.id === pId);
+    if (it) {
+        it.qty = parseFloat(qty);
+        if (it.qty <= 0) removeProductFromComanda(pId);
+        else renderComandaCart();
+    }
+}
+
+function updateComandaItemNotes(pId, notes) {
+    const it = tabletOrderCart.find(item => item.id === pId);
+    if (it) {
+        it.notes = notes;
+    }
+}
+
+function renderComandaCart() {
+    const list = document.getElementById('comanda-items-lista');
+    if (!list) return;
+    list.innerHTML = '';
+
+    let total = 0;
+
+    if (tabletOrderCart.length === 0) {
+        list.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 12px; margin-top: 20px;">Sin consumos agregados.</div>';
+        document.getElementById('comanda-total').innerText = '$ 0.00';
+        return;
+    }
+
+    tabletOrderCart.forEach(it => {
+        const lineTotal = it.precio * it.qty;
+        total += lineTotal;
+
+        const rowHTML = `
+            <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div style="font-weight: 600; font-size: 12px;">${it.nombre}</div>
+                    <button type="button" class="btn-remove-ing-row" style="background: none; border: none; color: var(--text-muted); cursor: pointer;" onclick="removeProductFromComanda(${it.id})">&times;</button>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <input type="number" step="1" style="width: 50px; text-align: center; padding: 3px 5px;" class="modern-input" value="${it.qty}" onchange="updateComandaQty(${it.id}, this.value)">
+                        <span style="font-size: 11px; color: var(--text-muted);">x $ ${it.precio.toLocaleString('es-CO')}</span>
+                    </div>
+                    <div style="font-weight: bold; font-size: 12px; color: var(--primary);">$ ${lineTotal.toLocaleString('es-CO')}</div>
+                </div>
+                <input type="text" placeholder="Especificaciones (ej: término medio, sin hielo)" value="${it.notes}" class="modern-input" style="font-size: 10px; padding: 3px 6px; width: 100%;" onchange="updateComandaItemNotes(${it.id}, this.value)">
+            </div>
+        `;
+        list.insertAdjacentHTML('beforeend', rowHTML);
+    });
+
+    document.getElementById('comanda-total').innerText = `$ ${total.toLocaleString('es-CO', { minimumFractionDigits: 2 })}`;
+}
+
+async function submitTableOrderToKitchen() {
+    if (tabletOrderCart.length === 0) {
+        alert('Por favor agrega productos al pedido antes de enviar a cocina.');
+        return;
+    }
+
+    const items = tabletOrderCart.map(it => ({
+        id_producto: it.id,
+        cantidad: it.qty,
+        precio_unitario: it.precio,
+        notes: it.notes
+    }));
+
+    const payload = {
+        mesa: tabletSelectedMesa,
+        items: items,
+        observaciones: document.getElementById('comanda-observaciones').value
+    };
+
+    try {
+        const res = await apiFetch('/pedidos/mesas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            alert('¡Pedido enviado con éxito a la Cocina!');
+            document.getElementById('panel-tablet-comanda').style.display = 'none';
+            document.getElementById('tablet-mesas-grid').style.display = 'grid';
+            tabletSelectedMesa = null;
+            tabletOrderCart = [];
+            await fetchActiveTableOrders();
+        } else {
+            const err = await res.json();
+            alert(`Error al registrar pedido: ${err.detail}`);
+        }
+    } catch (e) {
+        alert('Error de red al enviar comanda.');
+    }
+}
+
+// =====================================================================
+// COCINA DISPLAY BOARD (KDS)
+// =====================================================================
+
+async function loadCocinaKDSTab() {
+    await fetchKitchenOrders();
+}
+
+async function fetchKitchenOrders() {
+    let orders = [];
+    try {
+        const res = await apiFetch('/pedidos/mesas/activos');
+        if (res.ok) {
+            orders = await res.json();
+        }
+    } catch (e) {
+        console.error('Error fetching kitchen orders:', e);
+    }
+    renderKitchenBoard(orders);
+}
+
+function renderKitchenBoard(orders) {
+    const board = document.getElementById('cocina-kds-board');
+    if (!board) return;
+    board.innerHTML = '';
+
+    const kdsOrders = orders.filter(o => o.estado === 'PENDIENTE' || o.estado === 'PREPARANDO' || o.estado === 'LISTO');
+
+    if (kdsOrders.length === 0) {
+        board.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 40px; background: var(--bg-surface); border-radius: 12px; border: 1px dashed var(--border-color);">No hay comandas pendientes en cocina en este momento. ¡Buen trabajo!</div>';
+        return;
+    }
+
+    kdsOrders.forEach(o => {
+        const dateCreated = new Date(o.fecha);
+        const diffMs = new Date() - dateCreated;
+        const diffMins = Math.floor(diffMs / 60000);
+        let timeColor = 'var(--text-muted)';
+        if (diffMins >= 10 && diffMins < 20) timeColor = '#f59e0b';
+        else if (diffMins >= 20) timeColor = '#ef4444';
+
+        let stateBadgeColor = '#f59e0b';
+        if (o.estado === 'PREPARANDO') stateBadgeColor = '#3b82f6';
+        else if (o.estado === 'LISTO') stateBadgeColor = '#10b981';
+
+        let itemsHTML = '';
+        o.items.forEach(it => {
+            let itemStyle = 'display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; margin-bottom: 8px;';
+            if (it.estado_item === 'LISTO') {
+                itemStyle += 'opacity: 0.5; text-decoration: line-through;';
+            }
+
+            itemsHTML += `
+                <div style="${itemStyle}">
+                    <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 13px;">
+                        <span>${it.cantidad}x ${it.producto_nombre}</span>
+                        <div>
+                            ${it.estado_item !== 'LISTO' ? `
+                                <button class="action-btn-primary" style="padding: 2px 6px; font-size: 10px;" onclick="changeKitchenItemState(${o.id}, ${it.id}, 'LISTO')">Listo</button>
+                            ` : '<span style="color: var(--success); font-size: 10px;"><i class="fa-solid fa-check"></i> Listo</span>'}
+                        </div>
+                    </div>
+                    ${it.notas ? `<div style="font-size: 11px; font-style: italic; color: #f59e0b; margin-top: 3px;">Nota: "${it.notes || it.notas}"</div>` : ''}
+                </div>
+            `;
+        });
+
+        const card = `
+            <div class="kds-card" style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); overflow: hidden;">
+                <div style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-color); padding: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: var(--primary);">${o.mesa}</h3>
+                        <small style="color: var(--text-muted); font-size: 10px;">ID Pedido: #${o.id}</small>
+                    </div>
+                    <span class="badge" style="background-color: ${stateBadgeColor}; color: #ffffff; font-size: 10px; padding: 2px 6px; border-radius: 4px;">
+                        ${o.estado}
+                    </span>
+                </div>
+                <div style="padding: 15px; display: flex; flex-direction: column; min-height: 180px;">
+                    <div style="flex: 1;">
+                        ${itemsHTML}
+                    </div>
+                    ${o.observaciones ? `<div style="background: rgba(245,158,11,0.05); border: 1px dashed #f59e0b; border-radius: 6px; padding: 8px; font-size: 11px; margin-top: 10px; margin-bottom: 15px;"><strong>Obs:</strong> ${o.observaciones}</div>` : ''}
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 12px; color: ${timeColor}; font-weight: bold;"><i class="fa-regular fa-clock"></i> Hace ${diffMins} min</span>
+                        <div style="display: flex; gap: 6px;">
+                            ${o.estado !== 'LISTO' ? `
+                                <button class="action-btn-primary" style="padding: 6px 12px; font-size: 11px;" onclick="changeKitchenOrderState(${o.id}, 'LISTO')">Listo Todo</button>
+                            ` : `
+                                <button class="action-btn-danger" style="padding: 6px 12px; font-size: 11px;" onclick="changeKitchenOrderState(${o.id}, 'ENTREGADO')">Despachar</button>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        board.insertAdjacentHTML('beforeend', card);
+    });
+}
+
+async function changeKitchenItemState(orderId, itemId, newState) {
+    try {
+        const res = await apiFetch(`/pedidos/mesas/${orderId}/items/${itemId}/estado`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ estado_item: newState })
+        });
+        if (res.ok) {
+            await fetchKitchenOrders();
+        }
+    } catch (e) {
+        console.error('Error updating kitchen item state:', e);
+    }
+}
+
+async function changeKitchenOrderState(orderId, newState) {
+    try {
+        const res = await apiFetch(`/pedidos/mesas/${orderId}/estado`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ estado: newState })
+        });
+        if (res.ok) {
+            await fetchKitchenOrders();
+        }
+    } catch (e) {
+        console.error('Error updating kitchen order state:', e);
+    }
+}
+
+// =====================================================================
+// INTEGRACIÓN DE CAJA (POS): CARGAR CONSUMO DE MESA
+// =====================================================================
+
+let posActiveOrders = [];
+
+async function openPOSLoadTableModal() {
+    try {
+        const res = await apiFetch('/pedidos/mesas/activos');
+        if (res.ok) {
+            posActiveOrders = await res.json();
+            
+            const list = document.getElementById('pos-active-tables-list');
+            if (list) {
+                list.innerHTML = '';
+                
+                const billable = posActiveOrders.filter(o => o.estado !== 'FACTURADO' && o.estado !== 'ANULADO');
+                
+                if (billable.length === 0) {
+                    list.innerHTML = '<div style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 20px;">No hay mesas activas con comandas abiertas.</div>';
+                } else {
+                    billable.forEach(o => {
+                        const row = `
+                            <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: background 0.2s;" onclick="importTableOrderToPOS(${o.id})">
+                                <div>
+                                    <strong style="color: var(--primary); font-size: 14px;">${o.mesa}</strong>
+                                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Items: ${o.items.length} | Creado: ${o.fecha.split('T')[1]?.split('.')[0] || ''}</div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <div style="font-weight: bold; font-size: 14px; color: var(--primary);">$ ${o.total.toLocaleString('es-CO')}</div>
+                                    <span class="badge" style="background: var(--bg-surface-hover); font-size: 9px; padding: 2px 6px;">${o.estado}</span>
+                                </div>
+                            </div>
+                        `;
+                        list.insertAdjacentHTML('beforeend', row);
+                    });
+                }
+            }
+            
+            document.getElementById('modal-pos-load-table').classList.add('active');
+        }
+    } catch (e) {
+        alert('Error de conexión al cargar mesas.');
+    }
+}
+
+function importTableOrderToPOS(idPedido) {
+    const o = posActiveOrders.find(order => order.id === idPedido);
+    if (!o) return;
+
+    cart = [];
+    loadedTableOrderId = o.id;
+
+    o.items.forEach(it => {
+        const match = products.find(p => p.id === it.id_producto);
+        if (match) {
+            cart.push({
+                id: match.id,
+                sku: match.sku,
+                nombre: match.nombre,
+                precio: it.precio_unitario,
+                qty: it.cantidad,
+                iva_porc: match.porcentaje_iva || 19.0,
+                color: match.color || 'GENERAL',
+                talla: match.talla || 'UNICA'
+            });
+        }
+    });
+
+    renderCart();
+    
+    document.getElementById('modal-pos-load-table').classList.remove('active');
+    showToast(`Mesa ${o.mesa} cargada al carrito del POS`, 'success');
+}
+
+// =====================================================================
+// LIVE POLLING SYSTEM (KDS & TABLET REFRESH)
+// =====================================================================
+
+let kdsPollInterval = null;
+
+function startKDSLivePolling() {
+    if (kdsPollInterval) clearInterval(kdsPollInterval);
+    
+    kdsPollInterval = setInterval(async () => {
+        const activeTabPane = document.querySelector('.tab-pane.active');
+        if (!activeTabPane) return;
+        
+        const activeTabId = activeTabPane.getAttribute('id');
+        
+        if (activeTabId === 'tab-pos') {
+            const activeSubtab = document.querySelector('.pos-subtab-pane.active');
+            if (activeSubtab) {
+                const subtabId = activeSubtab.getAttribute('id');
+                if (subtabId === 'subtab-pos-kds') {
+                    await fetchKitchenOrders();
+                } else if (subtabId === 'subtab-pos-tablet') {
+                    const comandaPanel = document.getElementById('panel-tablet-comanda');
+                    if (comandaPanel && comandaPanel.style.display !== 'block') {
+                        await fetchActiveTableOrders();
+                    }
+                }
+            }
+        }
+    }, 5000);
+}
+
+
 

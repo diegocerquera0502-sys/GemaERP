@@ -1,7 +1,7 @@
 import os
 import urllib.request
 
-BASE_DIR = "C:\\Users\\LENOVO\\Desktop\\APIShoes\\frontend\\assets"
+BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "assets")
 FONTS_DIR = os.path.join(BASE_DIR, "fonts")
 FA_CSS_DIR = os.path.join(BASE_DIR, "fontawesome", "css")
 FA_FONTS_DIR = os.path.join(BASE_DIR, "fontawesome", "webfonts")

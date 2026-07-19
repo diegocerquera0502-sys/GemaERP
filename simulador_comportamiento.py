@@ -3,7 +3,7 @@ import random
 import time
 import sys
 
-BASE_URL = "http://127.0.0.1:8000"
+BASE_URL = "http://127.0.0.1:8001"
 TOKEN = None
 HEADERS = {}
 
@@ -253,7 +253,7 @@ def validacion_final():
 
 def main():
     log("==========================================", C_INFO)
-    log("  SIMULADOR DE CARGA HUMANA - APISHOES", C_INFO)
+    log("  SIMULADOR DE CARGA HUMANA - GemaERP", C_INFO)
     log("==========================================\n", C_INFO)
     
     do_login()

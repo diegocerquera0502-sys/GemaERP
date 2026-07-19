@@ -29,7 +29,7 @@ def run():
 
     # Limpiar usuarios de prueba si existen
     import sqlite3
-    conn = sqlite3.connect("database/apishoes.db")
+    conn = sqlite3.connect("database/gemaerp.db")
     cur = conn.cursor()
     cur.execute("DELETE FROM usuarios WHERE username IN ('TEST_ADMIN','TEST_OPER','TEST_AUDI')")
     conn.commit()

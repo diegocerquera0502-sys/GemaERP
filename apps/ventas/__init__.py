@@ -1,1 +1,1 @@
-# Init para el modulo de ventas de APIShoes
+# Init para el modulo de ventas de GemaERP
