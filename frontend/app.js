@@ -624,7 +624,8 @@ function renderCatalog(filteredList = null, append = false) {
     if (!append) {
         list.innerHTML = '';
         currentCatalogPage = 1;
-        currentFilteredList = filteredList || products;
+        const baseList = filteredList || products;
+        currentFilteredList = baseList.filter(p => p.activo !== false);
         
         // Setup scroll listener ONCE when container is cleared
         list.removeEventListener('scroll', handleCatalogScroll);
@@ -761,8 +762,9 @@ document.getElementById('btn-close-matrix-modal')?.addEventListener('click', () 
 document.getElementById('filter-maestro-text')?.addEventListener('input', renderMaestroTable);
 document.getElementById('filter-maestro-marca')?.addEventListener('change', renderMaestroTable);
 document.getElementById('filter-maestro-linea')?.addEventListener('change', renderMaestroTable);
+document.getElementById('filter-maestro-estado')?.addEventListener('change', renderMaestroTable);
 document.getElementById('filter-inv-text')?.addEventListener('input', renderInventoryTable);
-    document.getElementById('filter-inv-marca')?.addEventListener('change', renderInventoryTable);
+document.getElementById('filter-inv-marca')?.addEventListener('change', renderInventoryTable);
 document.getElementById('filter-inv-linea')?.addEventListener('change', renderInventoryTable);
 document.getElementById('filter-inv-stock')?.addEventListener('change', renderInventoryTable);
 
@@ -775,6 +777,7 @@ function renderMaestroTable() {
     const textFilter = (document.getElementById('filter-maestro-text')?.value || '').toLowerCase();
     const marcaFilter = (document.getElementById('filter-maestro-marca')?.value || '').toUpperCase();
     const lineaFilter = (document.getElementById('filter-maestro-linea')?.value || '').toUpperCase();
+    const estadoFilter = document.getElementById('filter-maestro-estado')?.value || '';
 
     const groupedProducts = {};
     products.forEach(p => {
@@ -790,11 +793,15 @@ function renderMaestroTable() {
                 unidad_medida: p.unidad_medida || 'UND',
                 stock_total: 0,
                 activos: 0,
+                total_variantes: 0,
+                activo: false,
                 variantes: []
             };
         }
         groupedProducts[sku].stock_total += p.stock_actual;
+        groupedProducts[sku].total_variantes++;
         if(p.activo) groupedProducts[sku].activos++;
+        groupedProducts[sku].activo = (groupedProducts[sku].activos > 0);
         groupedProducts[sku].variantes.push(p);
     });
 
@@ -804,11 +811,26 @@ function renderMaestroTable() {
         if (marcaFilter && g.marca.toUpperCase() !== marcaFilter) return false;
         if (textFilter && !g.referencia.toLowerCase().includes(textFilter) && !g.nombre.toLowerCase().includes(textFilter) && !g.sku.toLowerCase().includes(textFilter)) return false;
         if (lineaFilter && g.linea.toUpperCase() !== lineaFilter) return false;
+        if (estadoFilter === 'activos' && !g.activo) return false;
+        if (estadoFilter === 'inactivos' && g.activo) return false;
         return true;
     });
 
     filteredArray.forEach(g => {
         const tr = document.createElement('tr');
+        
+        const estadoBadge = g.activo
+            ? `<span class="badge" style="background-color: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); font-weight: 600;"><i class="fa-solid fa-circle-check"></i> Activo</span>`
+            : `<span class="badge" style="background-color: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 600;"><i class="fa-solid fa-circle-xmark"></i> Inactivo</span>`;
+
+        const toggleBtn = g.activo
+            ? `<button class="action-btn-danger" onclick="toggleProductoEstado('${g.referencia}', false)" title="Inactivar / Apagar del catálogo" style="padding: 6px 10px; font-size: 12px; background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); display: inline-flex; align-items: center; gap: 4px;">
+                <i class="fa-solid fa-power-off"></i> Apagar
+               </button>`
+            : `<button class="action-btn-primary" onclick="toggleProductoEstado('${g.referencia}', true)" title="Activar / Encender en catálogo" style="padding: 6px 10px; font-size: 12px; background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); display: inline-flex; align-items: center; gap: 4px;">
+                <i class="fa-solid fa-power-off"></i> Encender
+               </button>`;
+
         tr.innerHTML = `
             <td><strong>${g.sku}</strong></td>
             <td>${g.referencia}</td>
@@ -816,23 +838,54 @@ function renderMaestroTable() {
             <td><span class="badge" style="background-color: var(--bg-surface-hover); color: var(--text-main)">${g.linea}</span></td>
             <td><span class="badge badge-active">${g.stock_total} ${(g.unidad_medida || 'UND').toLowerCase()}</span></td>
             <td><strong>$ ${g.precio_venta.toLocaleString()}</strong></td>
-            <td class="admin-only-col" style="display:flex; justify-content: center; gap: 8px;">
-                <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula" style="padding: 6px; font-size: 12px; background: var(--primary);">
+            <td style="text-align: center;">${estadoBadge}</td>
+            <td class="admin-only-col" style="display:flex; justify-content: center; gap: 6px; align-items: center;">
+                <button class="action-btn-primary" onclick="verMatriz('${g.referencia}')" title="Ver Cuadrícula" style="padding: 6px 8px; font-size: 12px; background: var(--primary);">
                     <i class="fa-solid fa-table-cells"></i> Matriz
                 </button>
-                <button class="action-btn-primary" onclick="openEditShoeModal('${g.referencia}')" title="Editar Información Base" style="padding: 6px; font-size: 12px; margin-left: 4px;">
+                <button class="action-btn-primary" onclick="openEditShoeModal('${g.referencia}')" title="Editar Información Base" style="padding: 6px 8px; font-size: 12px; background: #e67e22;">
                     <i class="fa-solid fa-pen"></i> Editar
                 </button>
+                ${toggleBtn}
             </td>
         `;
         tbody.appendChild(tr);
     });
     
     if (filteredArray.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 20px; color: var(--text-muted);">No hay referencias que coincidan con los filtros.</td></tr>`;
     }
     applyTableRBAC();
 }
+
+window.toggleProductoEstado = async function(referencia, nuevoEstado) {
+    const accion = nuevoEstado ? "activar / encender en el catálogo" : "inactivar / apagar del catálogo y POS";
+    if (!confirm(`¿Está seguro de que desea ${accion} la referencia "${referencia}"?`)) {
+        return;
+    }
+    try {
+        const response = await apiFetch(`/productos/referencia/${encodeURIComponent(referencia)}/estado`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ activo: nuevoEstado })
+        });
+        if (response.ok) {
+            const resData = await response.json();
+            showToast(resData.message || `Referencia ${nuevoEstado ? 'activada' : 'inactivada'} con éxito.`, 'success');
+            await loadProducts(true);
+            renderMaestroTable();
+            if (typeof renderCatalog === 'function') {
+                renderCatalog();
+            }
+        } else {
+            const err = await response.json();
+            alert(`Error: ${err.detail || 'No se pudo cambiar el estado.'}`);
+        }
+    } catch (e) {
+        console.error('Error al cambiar estado del producto', e);
+        alert('Error de conexión con el servidor.');
+    }
+};
 
 function renderInventoryTable() {
     const tbody = document.getElementById('inventory-table-body');
@@ -1528,6 +1581,7 @@ function setupEventListeners() {
         document.getElementById('edit-shoe-brand').value = p.sub_linea || '';
         document.getElementById('edit-shoe-price').value = p.precio_venta;
         document.getElementById('edit-shoe-type').value = p.tipo_item || 'PRODUCTO';
+        document.getElementById('edit-shoe-active').value = (p.activo !== false) ? '1' : '0';
         
         if (variantes.length === 1) {
             document.getElementById('edit-shoe-color').value = p.color || '';
@@ -1618,6 +1672,10 @@ function setupEventListeners() {
         if (ivaVal) updateData.porcentaje_iva = parseFloat(ivaVal);
         if (reorderVal) updateData.punto_reorden = parseInt(reorderVal);
         if (unitVal) updateData.id_unidad = parseInt(unitVal);
+        const activeVal = document.getElementById('edit-shoe-active')?.value;
+        if (activeVal !== undefined && activeVal !== '') {
+            updateData.activo = (activeVal === '1');
+        }
 
         try {
             const response = await apiFetch(`/productos/referencia/${referencia}`, {
@@ -1627,10 +1685,14 @@ function setupEventListeners() {
             });
 
             if (response.ok) {
-                alert('¡Referencia actualizada con éxito!');
+                showToast('¡Referencia actualizada con éxito!', 'success');
                 closeEditShoeModal();
-                loadProducts(true);
+                await loadProducts(true);
+                renderMaestroTable();
                 loadInventoryMatrix();
+                if (typeof renderCatalog === 'function') {
+                    renderCatalog();
+                }
             } else {
                 const data = await response.json();
                 alert(`Error: ${data.detail}`);

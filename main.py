@@ -187,6 +187,7 @@ class ItemUpdate(BaseModel):
     porcentaje_iva: Optional[float] = None
     punto_reorden: Optional[int] = None
     id_unidad: Optional[int] = None
+    activo: Optional[bool] = None
 
 # --- MODELOS CAJA Y DEVOLUCIONES ---
 class CajaAbrir(BaseModel):
@@ -768,6 +769,10 @@ def actualizar_referencia_maestro(referencia: str, item: ItemUpdate, current_use
             query += ", id_unidad = ?"
             params.append(item.id_unidad)
             
+        if item.activo is not None:
+            query += ", activo = ?"
+            params.append(1 if item.activo else 0)
+            
         query += " WHERE referencia = ?"
         params.append(referencia)
         
@@ -798,6 +803,16 @@ def cambiar_estado_producto(id: int, body: dict, current_user: dict = Depends(re
         raise HTTPException(status_code=400, detail="No se pudo cambiar el estado del producto.")
     estado = "activado" if activo else "inactivado"
     return {"success": True, "message": f"Producto {estado} correctamente."}
+
+@app.patch("/productos/referencia/{referencia}/estado", tags=["Inventario"])
+def cambiar_estado_referencia(referencia: str, body: dict, current_user: dict = Depends(require_admin)):
+    """Activa o inactiva todos los productos que pertenecen a una referencia. Body: {activo: true/false}"""
+    activo = body.get("activo", False)
+    res = db.execute_query("UPDATE productos SET activo = ? WHERE referencia = ?", (1 if activo else 0, referencia))
+    if not res:
+        raise HTTPException(status_code=400, detail="No se pudo cambiar el estado de la referencia.")
+    estado = "activada" if activo else "inactivada"
+    return {"success": True, "message": f"Referencia {estado} correctamente en el catálogo."}
 
 @app.post("/inventario/traslados", tags=["Inventario"])
 def registrar_traslado(data: TrasladoCreate, current_user: dict = Depends(get_current_user_from_token)):

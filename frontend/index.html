@@ -406,7 +406,14 @@
                                     <option value="OTROS">OTROS</option>
                                 </select>
                             </div>
-                            
+                            <div style="flex: 1; min-width: 150px;">
+                                <label style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Estado Portafolio</label>
+                                <select id="filter-maestro-estado" class="modern-input" style="margin-top: 4px; width: 100%;">
+                                    <option value="">Todos los Estados</option>
+                                    <option value="activos">Solo Activos</option>
+                                    <option value="inactivos">Solo Inactivos (Apagados)</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
@@ -421,7 +428,8 @@
                                     <th>Línea</th>
                                     <th>Stock Total</th>
                                     <th>Precio Base</th>
-                                    <th class="admin-only-col" style="width: 120px; text-align: center;">Acciones</th>
+                                    <th style="width: 100px; text-align: center;">Estado</th>
+                                    <th class="admin-only-col" style="width: 220px; text-align: center;">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="maestro-table-body">
@@ -1573,6 +1581,13 @@
                     <div class="form-group">
                         <label for="edit-shoe-price">Precio de Venta (COP):</label>
                         <input type="number" id="edit-shoe-price" required min="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-shoe-active">Estado en Catálogo:</label>
+                        <select id="edit-shoe-active" class="modern-input" style="width: 100%;">
+                            <option value="1">Activo (Visible en Catálogo y POS)</option>
+                            <option value="0">Inactivo / Apagado (Oculto del Catálogo)</option>
+                        </select>
                     </div>
                     
                     <!-- NUEVOS CAMPOS AÑADIDOS -->
