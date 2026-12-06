@@ -44,3 +44,6 @@ python validate_pos.py          # Validacion POS y ventas
 - Finanzas:   Contabilidad PUC, Cartera
 - Usuarios:   RBAC (ADMIN / OPERADOR / AUDITOR)
 \n## Novedades Recientes\n- **Variantes y Matrices**: Soporte para tallas y colores bajo una misma referencia base.\n- **Catálogo Independiente**: Maestro de Zapatos separado de Stock Operativo.\n- **Inventarios Cíclicos**: Módulo de conteo físico, conciliación y ajustes de stock automáticos.
+
+---
+Prueba de sincronizacion GemaERP (listo para subir a GitHub)
