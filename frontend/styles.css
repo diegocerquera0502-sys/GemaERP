@@ -1622,3 +1622,279 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
         display: none !important;
     }
 }
+
+/* =========================================================
+   COPILOTO ANALÍTICO IA (FASE 1)
+   ========================================================= */
+.ia-header-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(99, 102, 241, 0.45);
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.22), rgba(16, 185, 129, 0.16));
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.ia-header-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+}
+
+.ia-drawer {
+    position: fixed;
+    top: 0;
+    right: -460px;
+    width: 440px;
+    max-width: 100vw;
+    height: 100vh;
+    background: var(--bg-surface, #111827);
+    border-left: 1px solid var(--border-color, rgba(255,255,255,0.1));
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
+    z-index: 2500;
+    display: flex;
+    flex-direction: column;
+    transition: right 0.25s ease;
+}
+.ia-drawer.open {
+    right: 0;
+}
+
+.ia-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.1));
+}
+.ia-drawer-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #fff;
+}
+.ia-drawer-title h3 {
+    margin: 0;
+    font-size: 16px;
+}
+.ia-mode-badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    margin-top: 2px;
+}
+.ia-drawer-actions {
+    display: flex;
+    gap: 6px;
+}
+.ia-icon-btn {
+    background: transparent;
+    border: 1px solid var(--border-color, rgba(255,255,255,0.15));
+    color: var(--text-muted, #9ca3af);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.ia-icon-btn:hover {
+    color: #fff;
+    border-color: rgba(255,255,255,0.35);
+}
+
+.ia-config-panel {
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.1));
+}
+
+.ia-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08));
+}
+.ia-chip {
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.04);
+    color: #e5e7eb;
+    cursor: pointer;
+}
+.ia-chip:hover {
+    background: rgba(79, 70, 229, 0.25);
+    border-color: rgba(99, 102, 241, 0.5);
+}
+
+.ia-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.ia-msg {
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    max-width: 95%;
+}
+.ia-msg-user {
+    align-self: flex-end;
+    background: rgba(79, 70, 229, 0.28);
+    color: #fff;
+    border: 1px solid rgba(99, 102, 241, 0.35);
+}
+.ia-msg-bot {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e5e7eb;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    width: 100%;
+}
+.ia-sql-details {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #9ca3af;
+}
+.ia-sql-details pre {
+    background: rgba(0, 0, 0, 0.35);
+    padding: 8px;
+    border-radius: 6px;
+    overflow-x: auto;
+    color: #a5b4fc;
+    margin-top: 4px;
+}
+.ia-table-wrap {
+    margin-top: 8px;
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+}
+.ia-mini-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+.ia-mini-table th, .ia-mini-table td {
+    padding: 5px 7px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    text-align: left;
+    white-space: nowrap;
+}
+.ia-mini-table th {
+    background: rgba(255,255,255,0.06);
+    color: #f3f4f6;
+    position: sticky;
+    top: 0;
+}
+
+.ia-chat-form {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border-color, rgba(255,255,255,0.1));
+}
+.ia-chat-form input {
+    flex: 1;
+}
+
+.ia-chip-action {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.12);
+    color: #6ee7b7;
+}
+.ia-chip-action:hover {
+    background: rgba(16, 185, 129, 0.24);
+}
+
+.ia-draft-card {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.08);
+}
+.ia-draft-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.ia-draft-title {
+    font-weight: 700;
+    color: #fde68a;
+    font-size: 13px;
+}
+.ia-draft-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fcd34d;
+    white-space: nowrap;
+}
+.ia-draft-list {
+    margin: 0 0 8px 16px;
+    padding: 0;
+    font-size: 12px;
+    color: #f3f4f6;
+}
+.ia-draft-list li {
+    margin-bottom: 3px;
+}
+.ia-draft-warning {
+    font-size: 11px;
+    color: #fcd34d;
+    margin: 6px 0;
+}
+.ia-draft-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+.ia-btn-approve {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: none;
+    background: #10b981;
+    color: #06281e;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+}
+.ia-btn-approve:hover:not(:disabled) {
+    background: #34d399;
+}
+.ia-btn-reject {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: transparent;
+    color: #d1d5db;
+    font-size: 12px;
+    cursor: pointer;
+}
+.ia-btn-reject:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+}
+.ia-draft-status {
+    margin-top: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}

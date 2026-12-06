@@ -12,7 +12,7 @@
     <!-- FontAwesome para Iconos Premium -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Estilos Premium Personalizados -->
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=12">
     <!-- SheetJS para exportar a Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -114,6 +114,10 @@
                     <input type="text" id="global-search" placeholder="Buscar por SKU, referencia o nombre...">
                 </div>
                 <div class="header-status">
+                    <button id="btn-open-ia-copilot" class="ia-header-btn" type="button" title="Abrir Copiloto Analítico IA">
+                        <i class="fa-solid fa-sparkles"></i>
+                        <span>Asistente IA</span>
+                    </button>
                     <div class="status-indicator online">
                         <span class="dot"></span>
                         <span id="api-status-text">Conectado a la API</span>
@@ -2743,6 +2747,59 @@
         </div>
     </div>
 
-    <script src="app.js?v=11"></script>
+    <!-- PANEL LATERAL: COPILOTO ANALÍTICO IA (FASE 1) -->
+    <aside id="ia-copilot-drawer" class="ia-drawer" aria-hidden="true">
+        <div class="ia-drawer-header">
+            <div class="ia-drawer-title">
+                <i class="fa-solid fa-robot"></i>
+                <div>
+                    <h3>Copiloto GemaERP</h3>
+                    <span id="ia-mode-badge" class="ia-mode-badge">Modo Local</span>
+                </div>
+            </div>
+            <div class="ia-drawer-actions">
+                <button id="btn-ia-config-toggle" class="ia-icon-btn" type="button" title="Configurar API Key de Gemini">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+                <button id="btn-close-ia-copilot" class="ia-icon-btn" type="button" title="Cerrar Asistente">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="ia-config-panel" class="ia-config-panel" style="display: none;">
+            <label for="ia-gemini-clave" class="app-label" style="font-size: 12px;">Clave API de Gemini (solo Administrador, se guarda local)</label>
+            <div style="display: flex; gap: 8px; margin-top: 6px;">
+                <input type="password" id="ia-gemini-clave" class="app-input" placeholder="Pega tu clave AIza..." autocomplete="off">
+                <button id="btn-save-ia-config" class="action-btn-primary" type="button" style="white-space: nowrap;">Guardar</button>
+            </div>
+            <small id="ia-config-msg" style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 11px;"></small>
+        </div>
+
+        <div id="ia-suggestions" class="ia-suggestions">
+            <button type="button" class="ia-chip" data-q="Resumen general del negocio">Resumen del negocio</button>
+            <button type="button" class="ia-chip" data-q="¿Cuánto hemos vendido hoy y este mes?">Ventas por medio de pago</button>
+            <button type="button" class="ia-chip" data-q="Productos con stock bajo o agotado">Stock bajo / agotado</button>
+            <button type="button" class="ia-chip" data-q="Top 10 productos más vendidos">Top productos</button>
+            <button type="button" class="ia-chip" data-q="Clientes con deuda en cartera">Cartera por cobrar</button>
+            <button type="button" class="ia-chip" data-q="Estado de los últimos turnos de caja">Turnos de caja</button>
+            <button type="button" class="ia-chip ia-chip-action" data-q="Preparar orden de compra para stock bajo">⚡ Borrador compra stock bajo</button>
+        </div>
+
+        <div id="ia-chat-messages" class="ia-chat-messages">
+            <div class="ia-msg ia-msg-bot">
+                <p>Hola, soy tu <strong>Copiloto Analítico y Operativo</strong>. Puedes hacerme preguntas en español o pedirme preparar borradores (órdenes de compra, traslados o cotizaciones) para que tú los apruebes con 1 clic.</p>
+            </div>
+        </div>
+
+        <form id="form-ia-ask" class="ia-chat-form">
+            <input type="text" id="ia-question-input" class="app-input" data-preserve-case="true" placeholder="Ej: Prepara orden de compra para stock bajo..." autocomplete="off" required>
+            <button type="submit" id="btn-ia-send" class="action-btn-primary">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </form>
+    </aside>
+
+    <script src="app.js?v=13"></script>
 </body>
 </html>

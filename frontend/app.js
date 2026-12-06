@@ -7,8 +7,9 @@ document.addEventListener('input', function (e) {
     const isTextOrSearch = e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'search');
     const isTextArea = e.target.tagName === 'TEXTAREA';
     const isPasswordField = e.target.id && (e.target.id.includes('password') || e.target.id.includes('clave'));
+    const preserveCase = e.target.hasAttribute('data-preserve-case');
     
-    if ((isTextOrSearch || isTextArea) && !isPasswordField) {
+    if ((isTextOrSearch || isTextArea) && !isPasswordField && !preserveCase) {
         const start = e.target.selectionStart;
         const end = e.target.selectionEnd;
         e.target.value = e.target.value.toUpperCase();
@@ -6542,6 +6543,223 @@ document.addEventListener('click', (e) => {
                 appContainer.classList.add('collapsed');
             }
         }
+    }
+});
+
+// =====================================================================
+// COPILOTO ANALÍTICO IA (FASE 1: TEXT-TO-SQL SOLO LECTURA)
+// =====================================================================
+function escapeHtmlIA(value) {
+    const str = value === null || value === undefined ? '' : String(value);
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function refreshIACopilotStatus() {
+    const badge = document.getElementById('ia-mode-badge');
+    const configBtn = document.getElementById('btn-ia-config-toggle');
+    if (!badge) return;
+    try {
+        const userStr = localStorage.getItem('gemaerp_user');
+        const user = userStr ? JSON.parse(userStr) : null;
+        if (configBtn && user && user.rol !== 'ADMIN') {
+            configBtn.style.display = 'none';
+        } else if (configBtn) {
+            configBtn.style.display = 'inline-flex';
+            configBtn.style.alignItems = 'center';
+            configBtn.style.justifyContent = 'center';
+        }
+        const resp = await apiFetch('/ia/status');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        badge.textContent = data.gemini_configured ? `Modo Gemini (${data.model})` : 'Modo Local (Solo Lectura)';
+    } catch (e) {
+        badge.textContent = 'Modo Local';
+    }
+}
+
+function appendIAMessage(role, htmlContent) {
+    const container = document.getElementById('ia-chat-messages');
+    if (!container) return;
+    const div = document.createElement('div');
+    div.className = `ia-msg ${role === 'user' ? 'ia-msg-user' : 'ia-msg-bot'}`;
+    div.innerHTML = htmlContent;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return div;
+}
+
+function renderIABotResponse(data) {
+    let html = `<p>${escapeHtmlIA(data.answer || 'Sin respuesta.')}</p>`;
+    if (Array.isArray(data.rows) && data.rows.length > 0 && Array.isArray(data.columns)) {
+        const headerHtml = data.columns.map(c => `<th>${escapeHtmlIA(c)}</th>`).join('');
+        const bodyHtml = data.rows.slice(0, 50).map(row => {
+            const cells = data.columns.map(c => `<td>${escapeHtmlIA(row[c])}</td>`).join('');
+            return `<tr>${cells}</tr>`;
+        }).join('');
+        html += `<div class="ia-table-wrap"><table class="ia-mini-table"><thead><tr>${headerHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+    }
+    if (data.action_draft && data.action_draft.draft_id) {
+        const d = data.action_draft;
+        const linesHtml = (d.summary_lines || []).map(line => `<li>${escapeHtmlIA(line)}</li>`).join('');
+        const warnHtml = (d.warnings || []).map(w => `<div class="ia-draft-warning">⚠ ${escapeHtmlIA(w)}</div>`).join('');
+        html += `
+            <div class="ia-draft-card" data-draft-id="${escapeHtmlIA(d.draft_id)}">
+                <div class="ia-draft-header">
+                    <span class="ia-draft-title">${escapeHtmlIA(d.title)}</span>
+                    <span class="ia-draft-badge">Requiere aprobación</span>
+                </div>
+                <ul class="ia-draft-list">${linesHtml}</ul>
+                ${warnHtml}
+                <div class="ia-draft-actions">
+                    <button type="button" class="ia-btn-approve" data-draft-action="approve">✓ Aprobar y Ejecutar</button>
+                    <button type="button" class="ia-btn-reject" data-draft-action="reject">Descartar</button>
+                </div>
+                <div class="ia-draft-status"></div>
+            </div>
+        `;
+    }
+    if (data.sql) {
+        html += `<details class="ia-sql-details"><summary>Ver consulta SQL segura</summary><pre>${escapeHtmlIA(data.sql)}</pre></details>`;
+    }
+    const msgEl = appendIAMessage('bot', html);
+    if (msgEl && data.action_draft && data.action_draft.draft_id) {
+        bindIADraftCardEvents(msgEl, data.action_draft.draft_id);
+    }
+}
+
+function bindIADraftCardEvents(msgEl, draftId) {
+    const card = msgEl.querySelector('.ia-draft-card');
+    if (!card) return;
+    const approveBtn = card.querySelector('[data-draft-action="approve"]');
+    const rejectBtn = card.querySelector('[data-draft-action="reject"]');
+    const statusEl = card.querySelector('.ia-draft-status');
+    const badgeEl = card.querySelector('.ia-draft-badge');
+
+    const handleAction = async (actionType) => {
+        if (approveBtn) approveBtn.disabled = true;
+        if (rejectBtn) rejectBtn.disabled = true;
+        if (statusEl) statusEl.textContent = 'Procesando...';
+        try {
+            const resp = await apiFetch(`/ia/actions/${encodeURIComponent(draftId)}/${actionType}`, {
+                method: 'POST'
+            });
+            const res = await resp.json();
+            if (statusEl) {
+                statusEl.textContent = res.message || '';
+                statusEl.style.color = res.success ? '#6ee7b7' : '#fca5a5';
+            }
+            if (badgeEl && res.status) {
+                badgeEl.textContent = res.status;
+            }
+            if (!res.success && res.allowed !== false) {
+                if (approveBtn) approveBtn.disabled = false;
+                if (rejectBtn) rejectBtn.disabled = false;
+            }
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = `Error: ${err.message}`;
+                statusEl.style.color = '#fca5a5';
+            }
+            if (approveBtn) approveBtn.disabled = false;
+            if (rejectBtn) rejectBtn.disabled = false;
+        }
+    };
+
+    if (approveBtn) approveBtn.addEventListener('click', () => handleAction('approve'));
+    if (rejectBtn) rejectBtn.addEventListener('click', () => handleAction('reject'));
+}
+
+async function sendIAQuestion(questionText) {
+    const q = (questionText || '').trim();
+    if (!q) return;
+    appendIAMessage('user', escapeHtmlIA(q));
+    const loadingEl = appendIAMessage('bot', '<em>Analizando consulta en GemaERP...</em>');
+    try {
+        const resp = await apiFetch('/ia/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: q })
+        });
+        const data = await resp.json();
+        if (loadingEl) loadingEl.remove();
+        renderIABotResponse(data);
+    } catch (err) {
+        if (loadingEl) loadingEl.remove();
+        appendIAMessage('bot', `<p>No pude conectarme con el Copiloto IA (${escapeHtmlIA(err.message)}).</p>`);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const drawer = document.getElementById('ia-copilot-drawer');
+    const openBtn = document.getElementById('btn-open-ia-copilot');
+    const closeBtn = document.getElementById('btn-close-ia-copilot');
+    const cfgToggle = document.getElementById('btn-ia-config-toggle');
+    const cfgPanel = document.getElementById('ia-config-panel');
+    const saveCfgBtn = document.getElementById('btn-save-ia-config');
+    const form = document.getElementById('form-ia-ask');
+    const input = document.getElementById('ia-question-input');
+
+    if (openBtn && drawer) {
+        openBtn.addEventListener('click', () => {
+            drawer.classList.add('open');
+            drawer.setAttribute('aria-hidden', 'false');
+            refreshIACopilotStatus();
+            if (input) input.focus();
+        });
+    }
+    if (closeBtn && drawer) {
+        closeBtn.addEventListener('click', () => {
+            drawer.classList.remove('open');
+            drawer.setAttribute('aria-hidden', 'true');
+        });
+    }
+    if (cfgToggle && cfgPanel) {
+        cfgToggle.addEventListener('click', () => {
+            cfgPanel.style.display = cfgPanel.style.display === 'none' ? 'block' : 'none';
+        });
+    }
+    if (saveCfgBtn) {
+        saveCfgBtn.addEventListener('click', async () => {
+            const keyInput = document.getElementById('ia-gemini-clave');
+            const msgEl = document.getElementById('ia-config-msg');
+            const keyVal = keyInput ? keyInput.value.trim() : '';
+            try {
+                const resp = await apiFetch('/ia/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ gemini_api_key: keyVal })
+                });
+                const res = await resp.json();
+                if (msgEl) {
+                    msgEl.textContent = res.gemini_configured
+                        ? `Clave guardada (${res.masked_key}). Modo Gemini activo.`
+                        : 'Clave vacía: el asistente seguirá en Modo Local.';
+                }
+                if (keyInput) keyInput.value = '';
+                await refreshIACopilotStatus();
+            } catch (e) {
+                if (msgEl) msgEl.textContent = 'Error guardando la configuración.';
+            }
+        });
+    }
+    document.querySelectorAll('.ia-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const q = btn.getAttribute('data-q');
+            sendIAQuestion(q);
+        });
+    });
+    if (form && input) {
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const q = input.value;
+            input.value = '';
+            sendIAQuestion(q);
+        });
     }
 });
 

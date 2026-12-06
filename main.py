@@ -81,6 +81,8 @@ from apps.inventarios.production_logic import ProductionLogic
 prod_logic = ProductionLogic(db)
 from apps.ventas.table_orders_logic import TableOrdersLogic
 table_orders_logic = TableOrdersLogic(db)
+from apps.ia.copilot_logic import ERPCopilot
+ia_copilot = ERPCopilot(db)
 
 
 # =====================================================================
@@ -2274,6 +2276,40 @@ def actualizar_estado_item(id: int, id_item: int, data: TableOrderItemStateUpdat
     if not success:
         raise HTTPException(status_code=400, detail=msg)
     return {"success": True, "message": msg}
+
+
+# --- COPILOTO ANALÍTICO IA (FASE 1: TEXT-TO-SQL SOLO LECTURA) ---
+
+class IAAskRequest(BaseModel):
+    question: str
+
+class IAConfigRequest(BaseModel):
+    gemini_api_key: str
+    model: Optional[str] = None
+
+@app.get("/ia/status", tags=["Inteligencia Artificial"])
+def ia_status(current_user: dict = Depends(get_current_user_from_token)):
+    return ia_copilot.get_status()
+
+@app.post("/ia/config", tags=["Inteligencia Artificial"])
+def ia_save_config(data: IAConfigRequest, current_user: dict = Depends(require_admin)):
+    return ia_copilot.save_config(data.gemini_api_key, model=data.model)
+
+@app.post("/ia/ask", tags=["Inteligencia Artificial"])
+def ia_ask(data: IAAskRequest, current_user: dict = Depends(get_current_user_from_token)):
+    return ia_copilot.ask(
+        data.question,
+        user_role=current_user.get("rol", "OPERADOR"),
+        current_user=current_user,
+    )
+
+@app.post("/ia/actions/{draft_id}/approve", tags=["Inteligencia Artificial"])
+def ia_approve_action(draft_id: str, current_user: dict = Depends(get_current_user_from_token)):
+    return ia_copilot.approve_action(draft_id, current_user)
+
+@app.post("/ia/actions/{draft_id}/reject", tags=["Inteligencia Artificial"])
+def ia_reject_action(draft_id: str, current_user: dict = Depends(get_current_user_from_token)):
+    return ia_copilot.reject_action(draft_id, current_user)
 
 
 # Servir archivos estáticos del frontend en la raíz

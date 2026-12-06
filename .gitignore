@@ -29,6 +29,7 @@ ENV/
 *.env
 config_local.py
 secrets.py
+database/ia_config.json
 
 # Base de datos SQLite (generada automáticamente)
 database/*.db
